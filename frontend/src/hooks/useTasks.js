@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { apiGet, apiPost, apiPut, apiDelete } from '../api/client'
 
 export const TASK_PAGE_SIZE = 20
@@ -10,6 +10,21 @@ function useTasks({ showToast, showConfirm }) {
     const [page, setPage] = useState(1)
     const [total, setTotal] = useState(0)
     const [taskCategoryOptions, setTaskCategoryOptions] = useState([])
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [pendingTaskIds, setPendingTaskIds] = useState(() => new Set())
+
+    const isSubmittingRef = useRef(false)
+    const pendingTaskIdsRef = useRef(new Set())
+
+    function addPendingTaskId(taskId) {
+        pendingTaskIdsRef.current.add(taskId)
+        setPendingTaskIds(new Set(pendingTaskIdsRef.current))
+    }
+
+    function removePendingTaskId(taskId) {
+        pendingTaskIdsRef.current.delete(taskId)
+        setPendingTaskIds(new Set(pendingTaskIdsRef.current))
+    }
 
     async function loadTasks({
         nextPage = page,
@@ -70,6 +85,9 @@ function useTasks({ showToast, showConfirm }) {
 
     // 新しいタスクを登録する
     async function handleCreateTask(taskInput, onDone) {
+        if (isSubmittingRef.current) return
+        isSubmittingRef.current = true
+        setIsSubmitting(true)
         try {
             await apiPost('/api/tasks', taskInput)
             showToast('新しいタスクを登録しました')
@@ -77,14 +95,19 @@ function useTasks({ showToast, showConfirm }) {
             await loadTasks({ nextPage: 1 })
         } catch (err) {
             showToast(err.message)
+        } finally {
+            isSubmittingRef.current = false
+            setIsSubmitting(false)
         }
     }
 
     // タスクを削除する
     async function handleDeleteTask(taskId, onDone) {
+        if (pendingTaskIdsRef.current.has(taskId)) return
         const confirmed = await showConfirm('本当にこのタスクを削除しますか?')
-        if (!confirmed) return
+        if (!confirmed || pendingTaskIdsRef.current.has(taskId)) return
 
+        addPendingTaskId(taskId)
         try {
             await apiDelete(`/api/tasks/${taskId}`)
             showToast('タスクを削除しました')
@@ -92,11 +115,16 @@ function useTasks({ showToast, showConfirm }) {
             await loadTasks()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            removePendingTaskId(taskId)
         }
     }
 
     // タスク内容を編集する
     async function handleUpdateTask(taskId, taskInput, onDone) {
+        if (isSubmittingRef.current) return
+        isSubmittingRef.current = true
+        setIsSubmitting(true)
         try {
             await apiPut(`/api/tasks/${taskId}`, taskInput)
             showToast('タスクの内容を保存しました')
@@ -104,17 +132,24 @@ function useTasks({ showToast, showConfirm }) {
             await loadTasks()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            isSubmittingRef.current = false
+            setIsSubmitting(false)
         }
     }
 
     // タスクを完了する
     async function handleCompleteTask(taskId) {
+        if (pendingTaskIdsRef.current.has(taskId)) return
+        addPendingTaskId(taskId)
         try {
             await apiPost(`/api/tasks/${taskId}/complete`)
             showToast('タスクを完了として記録しました')
             await loadTasks()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            removePendingTaskId(taskId)
         }
     }
 
@@ -126,6 +161,8 @@ function useTasks({ showToast, showConfirm }) {
         page,
         pageSize: TASK_PAGE_SIZE,
         total,
+        isSubmitting,
+        pendingTaskIds,
         loadTasks,
         handleCategoryFilterChange,
         handleDueFilterChange,

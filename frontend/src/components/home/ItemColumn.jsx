@@ -16,6 +16,7 @@ function ItemColumn({
     onConsume,
     onRestock,
     onOpenRegister,
+    pendingItemIds = new Set(),
 }) {
     const hasFilter = Boolean(categoryFilter || alertOnly)
     const emptyMessage =
@@ -94,6 +95,7 @@ function ItemColumn({
                         <button
                             type="button"
                             className="btn btn-secondary"
+                            disabled={pendingItemIds.has(item.item_id)}
                             onClick={() => onConsume(item.item_id)}
                         >
                             ➖ 1つ使う
@@ -101,6 +103,7 @@ function ItemColumn({
                         <button
                             type="button"
                             className="btn btn-accent"
+                            disabled={pendingItemIds.has(item.item_id)}
                             onClick={() => onRestock(item.item_id)}
                         >
                             購入完了

@@ -2,7 +2,16 @@ import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
 import { apiPost } from '../../api/client'
 
-function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, onRestock }) {
+function ItemDetailPanel({
+    isOpen,
+    onClose,
+    item,
+    onEdit,
+    onDelete,
+    onConsume,
+    onRestock,
+    isBusy = false,
+}) {
     const [advice, setAdvice] = useState('')
     const [isPredicting, setIsPredicting] = useState(false)
     const [predictError, setPredictError] = useState('')
@@ -52,6 +61,7 @@ function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, o
                 <button
                     type="button"
                     className="btn btn-secondary"
+                    disabled={isBusy}
                     onClick={() => onConsume(item.item_id)}
                 >
                     ➖ 1つ使う
@@ -59,6 +69,7 @@ function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, o
                 <button
                     type="button"
                     className="btn btn-accent"
+                    disabled={isBusy}
                     onClick={() => onRestock(item.item_id)}
                 >
                     🛒 購入完了
@@ -89,6 +100,7 @@ function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, o
                 <button
                     type="button"
                     className="btn btn-secondary btn-alert"
+                    disabled={isBusy}
                     onClick={() => onDelete(item.item_id)}
                 >
                     削除

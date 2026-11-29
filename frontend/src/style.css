@@ -333,6 +333,64 @@ input:focus, select:focus, textarea:focus {
     box-shadow: 3px 3px 0 rgba(43,34,26,.85);
     caret-color: var(--danger);
 }
+input.input-error,
+select.input-error,
+textarea.input-error {
+    border-color: var(--danger);
+    background: #FFF8F7;
+}
+input.input-error:focus,
+select.input-error:focus,
+textarea.input-error:focus {
+    border-color: var(--danger);
+    box-shadow: 3px 3px 0 rgba(201,76,61,.35);
+}
+.required-mark {
+    color: var(--danger);
+    font-weight: 700;
+}
+.form-error {
+    margin: 6px 0 0;
+    font-size: .82rem;
+    font-weight: 700;
+    color: var(--danger);
+    line-height: 1.45;
+}
+.quick-preset-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+.quick-preset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: .8rem;
+    font-weight: 600;
+    font-family: inherit;
+    color: var(--ink);
+    background: #fff;
+    border: 1.5px solid #B9AFA1;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.quick-preset-btn:hover:not(:disabled) {
+    background: var(--sticky-yellow);
+    border-color: var(--ink);
+}
+.quick-preset-btn.is-active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+}
+.quick-preset-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
 :focus-visible { outline: 3px solid rgba(47,125,107,.35); outline-offset: 2px; }
 
 .filter-select {

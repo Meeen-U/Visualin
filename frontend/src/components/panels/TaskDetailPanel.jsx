@@ -1,6 +1,6 @@
 import FloatingPanel from '../FloatingPanel'
 
-function TaskDetailPanel({ isOpen, onClose, task, onEdit, onDelete }) {
+function TaskDetailPanel({ isOpen, onClose, task, onEdit, onDelete, isBusy = false }) {
     if (!task) return null
 
     return (
@@ -27,6 +27,7 @@ function TaskDetailPanel({ isOpen, onClose, task, onEdit, onDelete }) {
                 <button
                     type="button"
                     className="btn btn-secondary btn-alert"
+                    disabled={isBusy}
                     onClick={() => onDelete(task.task_id)}
                 >
                     削除

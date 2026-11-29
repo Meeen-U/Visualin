@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { apiGet, apiPost, apiPut, apiDelete } from '../api/client'
 
 // 消耗品の一覧取得・CRUD・絞り込みをまとめたカスタムフック
@@ -12,6 +12,21 @@ function useItems({ showToast, showConfirm }) {
     const [total, setTotal] = useState(0)
     const [itemCategoryOptions, setItemCategoryOptions] = useState([])
     const [alertCount, setAlertCount] = useState(0)
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [pendingItemIds, setPendingItemIds] = useState(() => new Set())
+
+    const isSubmittingRef = useRef(false)
+    const pendingItemIdsRef = useRef(new Set())
+
+    function addPendingItemId(itemId) {
+        pendingItemIdsRef.current.add(itemId)
+        setPendingItemIds(new Set(pendingItemIdsRef.current))
+    }
+
+    function removePendingItemId(itemId) {
+        pendingItemIdsRef.current.delete(itemId)
+        setPendingItemIds(new Set(pendingItemIdsRef.current))
+    }
 
     async function loadItems({
         nextPage = page,
@@ -70,6 +85,9 @@ function useItems({ showToast, showConfirm }) {
     }
 
     async function handleCreateItem(itemInput, onDone) {
+        if (isSubmittingRef.current) return
+        isSubmittingRef.current = true
+        setIsSubmitting(true)
         try {
             await apiPost('/api/items', itemInput)
             showToast('消耗品を登録しました')
@@ -77,10 +95,16 @@ function useItems({ showToast, showConfirm }) {
             await loadItems({ nextPage: 1 })
         } catch (err) {
             showToast(err.message)
+        } finally {
+            isSubmittingRef.current = false
+            setIsSubmitting(false)
         }
     }
 
     async function handleUpdateItem(itemId, itemInput, onDone) {
+        if (isSubmittingRef.current) return
+        isSubmittingRef.current = true
+        setIsSubmitting(true)
         try {
             await apiPut(`/api/items/${itemId}`, itemInput)
             showToast('消耗品情報を更新しました')
@@ -88,13 +112,18 @@ function useItems({ showToast, showConfirm }) {
             await loadItems()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            isSubmittingRef.current = false
+            setIsSubmitting(false)
         }
     }
 
     async function handleDeleteItem(itemId, onDone) {
+        if (pendingItemIdsRef.current.has(itemId)) return
         const confirmed = await showConfirm('本当にこの消耗品を削除しますか？')
-        if (!confirmed) return
+        if (!confirmed || pendingItemIdsRef.current.has(itemId)) return
 
+        addPendingItemId(itemId)
         try {
             await apiDelete(`/api/items/${itemId}`)
             showToast('消耗品を削除しました')
@@ -102,10 +131,14 @@ function useItems({ showToast, showConfirm }) {
             await loadItems()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            removePendingItemId(itemId)
         }
     }
 
     async function handleConsumeItem(itemId, onDone) {
+        if (pendingItemIdsRef.current.has(itemId)) return
+        addPendingItemId(itemId)
         try {
             await apiPost(`/api/items/${itemId}/consume?quantity=1`)
             showToast('残量を1減らしました')
@@ -113,10 +146,14 @@ function useItems({ showToast, showConfirm }) {
             await loadItems()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            removePendingItemId(itemId)
         }
     }
 
     async function handleRestockItem(itemId, onDone) {
+        if (pendingItemIdsRef.current.has(itemId)) return
+        addPendingItemId(itemId)
         try {
             await apiPost(`/api/items/${itemId}/restock?restock_quantity=1`)
             showToast('残量を更新しました')
@@ -124,6 +161,8 @@ function useItems({ showToast, showConfirm }) {
             await loadItems()
         } catch (err) {
             showToast(err.message)
+        } finally {
+            removePendingItemId(itemId)
         }
     }
 
@@ -136,6 +175,8 @@ function useItems({ showToast, showConfirm }) {
         page,
         pageSize: ITEM_PAGE_SIZE,
         total,
+        isSubmitting,
+        pendingItemIds,
         loadItems,
         handleCategoryFilterChange,
         handleAlertOnlyChange,
