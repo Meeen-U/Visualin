@@ -151,16 +151,23 @@ function useItems({ showToast, showConfirm }) {
         }
     }
 
-    async function handleRestockItem(itemId, onDone) {
-        if (pendingItemIdsRef.current.has(itemId)) return
+    async function handleRestockItem(itemId, restockQuantity = 1, onDone) {
+        if (pendingItemIdsRef.current.has(itemId)) return false
+        const quantity = Number(restockQuantity)
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            showToast('補充する数量は1以上の整数を指定してください')
+            return false
+        }
         addPendingItemId(itemId)
         try {
-            const data = await apiPost(`/api/items/${itemId}/restock?restock_quantity=1`)
-            showToast('残量を更新しました')
+            const data = await apiPost(`/api/items/${itemId}/restock?restock_quantity=${quantity}`)
+            showToast(`残量を${quantity}補充しました`)
             onDone?.(data.item)
             await loadItems()
+            return true
         } catch (err) {
             showToast(err.message)
+            return false
         } finally {
             removePendingItemId(itemId)
         }

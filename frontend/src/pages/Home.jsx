@@ -153,7 +153,9 @@ function Home() {
               onPageChange={itemState.handlePageChange}
               onOpenDetail={openItemDetail}
               onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
-              onRestock={(itemId) => itemState.handleRestockItem(itemId, syncSelectedItem)}
+              onRestock={(itemId, quantity = 1) =>
+                itemState.handleRestockItem(itemId, quantity, syncSelectedItem)
+              }
               onOpenRegister={() => setOpenPanel('itemRegister')}
               pendingItemIds={itemState.pendingItemIds}
             />
@@ -227,7 +229,9 @@ function Home() {
         onEdit={() => setOpenPanel('itemEdit')}
         onDelete={(itemId) => itemState.handleDeleteItem(itemId, closePanel)}
         onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
-        onRestock={(itemId) => itemState.handleRestockItem(itemId, syncSelectedItem)}
+        onRestock={(itemId, quantity = 1) =>
+          itemState.handleRestockItem(itemId, quantity, syncSelectedItem)
+        }
         isBusy={Boolean(selectedItem && itemState.pendingItemIds.has(selectedItem.item_id))}
       />
 

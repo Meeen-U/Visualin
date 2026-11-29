@@ -501,6 +501,27 @@ textarea.input-error:focus {
 .panel-detail-desc { margin: 0 0 18px; font-size: .95rem; color: var(--ink-soft); line-height: 1.6; }
 .panel-actions { display: flex; gap: 10px; margin-top: 16px; }
 .panel-actions .btn { flex: 1; width: auto; }
+.restock-box {
+    margin-top: 14px;
+    padding: 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    background: #fff;
+}
+.restock-input-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+.restock-input-row input[type="number"] {
+    flex: 0 0 96px;
+    width: 96px;
+    min-height: var(--tap);
+}
+.restock-input-row .btn {
+    flex: 1;
+    width: auto;
+}
 
 .ai-advice-box {
     margin-top: 12px;

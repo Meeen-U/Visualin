@@ -1,11 +1,40 @@
 import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
 import { apiPost } from '../../api/client'
+import {
+    ITEM_RESTOCK_QUANTITY_MIN,
+    ITEM_RESTOCK_QUANTITY_PRESETS,
+    ITEM_STOCK_MAX,
+    validateRestockQuantity,
+} from '../../utils/validation'
 
 function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBusy = false }) {
+    const [restockQuantity, setRestockQuantity] = useState('1')
+    const [restockError, setRestockError] = useState('')
     const [advice, setAdvice] = useState('')
     const [isPredicting, setIsPredicting] = useState(false)
     const [predictError, setPredictError] = useState('')
+
+    const remainingCapacity = Math.max(0, ITEM_STOCK_MAX - item.current_stock)
+    const isOutOfStock = item.current_stock <= 0
+    const isAtStockLimit = remainingCapacity <= 0
+
+    async function handleRestockSubmit(e) {
+        e.preventDefault()
+        if (isBusy || isAtStockLimit) return
+
+        const { error, value } = validateRestockQuantity(restockQuantity, item.current_stock)
+        if (error) {
+            setRestockError(error)
+            return
+        }
+
+        setRestockError('')
+        const succeeded = await onRestock(item.item_id, value)
+        if (succeeded) {
+            setRestockQuantity('1')
+        }
+    }
 
     async function handlePredict() {
         setIsPredicting(true)
@@ -44,20 +73,71 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
                 <button
                     type="button"
                     className="btn btn-secondary"
-                    disabled={isBusy}
+                    disabled={isBusy || isOutOfStock}
+                    title={isOutOfStock ? '残量が0のため使用できません' : undefined}
                     onClick={() => onConsume(item.item_id)}
                 >
                     ➖ 1つ使う
                 </button>
-                <button
-                    type="button"
-                    className="btn btn-accent"
-                    disabled={isBusy}
-                    onClick={() => onRestock(item.item_id)}
-                >
-                    🛒 購入完了
-                </button>
             </div>
+
+            <form className="restock-box" onSubmit={handleRestockSubmit} noValidate>
+                <label htmlFor={`restock-quantity-${item.item_id}`}>補充する個数</label>
+                <div className="quick-preset-group" style={{ marginTop: 0, marginBottom: '10px' }}>
+                    {ITEM_RESTOCK_QUANTITY_PRESETS.map((preset) => {
+                        const isActive = String(restockQuantity).trim() === String(preset.quantity)
+                        const exceedsLimit = preset.quantity > remainingCapacity
+                        return (
+                            <button
+                                key={preset.quantity}
+                                type="button"
+                                className={`quick-preset-btn${isActive ? ' is-active' : ''}`}
+                                disabled={isBusy || exceedsLimit}
+                                onClick={() => {
+                                    setRestockQuantity(String(preset.quantity))
+                                    setRestockError('')
+                                }}
+                            >
+                                {preset.label}
+                            </button>
+                        )
+                    })}
+                </div>
+                <div className="restock-input-row">
+                    <input
+                        id={`restock-quantity-${item.item_id}`}
+                        type="number"
+                        min={ITEM_RESTOCK_QUANTITY_MIN}
+                        max={Math.max(ITEM_RESTOCK_QUANTITY_MIN, remainingCapacity)}
+                        step={1}
+                        required
+                        disabled={isBusy || isAtStockLimit}
+                        aria-invalid={Boolean(restockError)}
+                        className={restockError ? 'input-error' : undefined}
+                        value={restockQuantity}
+                        onChange={(e) => {
+                            setRestockQuantity(e.target.value)
+                            if (restockError) setRestockError('')
+                        }}
+                    />
+                    <button
+                        type="submit"
+                        className="btn btn-accent"
+                        disabled={isBusy || isAtStockLimit}
+                    >
+                        🛒 購入完了
+                    </button>
+                </div>
+                {restockError ? (
+                    <p className="form-error" role="alert">
+                        {restockError}
+                    </p>
+                ) : isAtStockLimit ? (
+                    <p className="form-error" role="status">
+                        在庫数の上限（{ITEM_STOCK_MAX}）に達しているため補充できません
+                    </p>
+                ) : null}
+            </form>
 
             <div style={{ marginTop: '14px' }}>
                 <button
