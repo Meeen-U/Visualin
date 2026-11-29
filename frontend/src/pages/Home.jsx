@@ -90,6 +90,16 @@ function Home() {
     setOpenPanel('taskRegister')
   }
 
+  function syncSelectedTask(updatedTask) {
+    if (!updatedTask) return
+    setSelectedTask((prev) => (prev?.task_id === updatedTask.task_id ? updatedTask : prev))
+  }
+
+  function syncSelectedItem(updatedItem) {
+    if (!updatedItem) return
+    setSelectedItem((prev) => (prev?.item_id === updatedItem.item_id ? updatedItem : prev))
+  }
+
   return (
     <div className="container">
       <header>
@@ -124,7 +134,7 @@ function Home() {
               total={taskState.total}
               onPageChange={taskState.handlePageChange}
               onOpenDetail={openTaskDetail}
-              onComplete={taskState.handleCompleteTask}
+              onComplete={(taskId) => taskState.handleCompleteTask(taskId, syncSelectedTask)}
               onOpenRegister={openTaskRegister}
               pendingTaskIds={taskState.pendingTaskIds}
             />
@@ -142,8 +152,8 @@ function Home() {
               total={itemState.total}
               onPageChange={itemState.handlePageChange}
               onOpenDetail={openItemDetail}
-              onConsume={(itemId) => itemState.handleConsumeItem(itemId, closePanel)}
-              onRestock={(itemId) => itemState.handleRestockItem(itemId, closePanel)}
+              onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
+              onRestock={(itemId) => itemState.handleRestockItem(itemId, syncSelectedItem)}
               onOpenRegister={() => setOpenPanel('itemRegister')}
               pendingItemIds={itemState.pendingItemIds}
             />
@@ -192,7 +202,12 @@ function Home() {
         isOpen={openPanel === 'taskEdit'}
         onClose={closePanel}
         task={selectedTask}
-        onSubmit={(taskId, input) => taskState.handleUpdateTask(taskId, input, closePanel)}
+        onSubmit={(taskId, input) =>
+          taskState.handleUpdateTask(taskId, input, (updatedTask) => {
+            if (updatedTask) setSelectedTask(updatedTask)
+            setOpenPanel('taskDetail')
+          })
+        }
         categoryOptions={taskState.taskCategoryOptions}
         isSubmitting={taskState.isSubmitting}
       />
@@ -211,8 +226,8 @@ function Home() {
         item={selectedItem}
         onEdit={() => setOpenPanel('itemEdit')}
         onDelete={(itemId) => itemState.handleDeleteItem(itemId, closePanel)}
-        onConsume={(itemId) => itemState.handleConsumeItem(itemId, closePanel)}
-        onRestock={(itemId) => itemState.handleRestockItem(itemId, closePanel)}
+        onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
+        onRestock={(itemId) => itemState.handleRestockItem(itemId, syncSelectedItem)}
         isBusy={Boolean(selectedItem && itemState.pendingItemIds.has(selectedItem.item_id))}
       />
 
@@ -220,7 +235,12 @@ function Home() {
         isOpen={openPanel === 'itemEdit'}
         onClose={closePanel}
         item={selectedItem}
-        onSubmit={(itemId, input) => itemState.handleUpdateItem(itemId, input, closePanel)}
+        onSubmit={(itemId, input) =>
+          itemState.handleUpdateItem(itemId, input, (updatedItem) => {
+            if (updatedItem) setSelectedItem(updatedItem)
+            setOpenPanel('itemDetail')
+          })
+        }
         categoryOptions={itemState.itemCategoryOptions}
         isSubmitting={itemState.isSubmitting}
       />

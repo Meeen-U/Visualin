@@ -126,9 +126,9 @@ function useTasks({ showToast, showConfirm }) {
         isSubmittingRef.current = true
         setIsSubmitting(true)
         try {
-            await apiPut(`/api/tasks/${taskId}`, taskInput)
+            const data = await apiPut(`/api/tasks/${taskId}`, taskInput)
             showToast('タスクの内容を保存しました')
-            onDone?.()
+            onDone?.(data.task)
             await loadTasks()
         } catch (err) {
             showToast(err.message)
@@ -139,12 +139,13 @@ function useTasks({ showToast, showConfirm }) {
     }
 
     // タスクを完了する
-    async function handleCompleteTask(taskId) {
+    async function handleCompleteTask(taskId, onDone) {
         if (pendingTaskIdsRef.current.has(taskId)) return
         addPendingTaskId(taskId)
         try {
-            await apiPost(`/api/tasks/${taskId}/complete`)
+            const data = await apiPost(`/api/tasks/${taskId}/complete`)
             showToast('タスクを完了として記録しました')
+            onDone?.(data.task)
             await loadTasks()
         } catch (err) {
             showToast(err.message)

@@ -106,9 +106,9 @@ function useItems({ showToast, showConfirm }) {
         isSubmittingRef.current = true
         setIsSubmitting(true)
         try {
-            await apiPut(`/api/items/${itemId}`, itemInput)
+            const data = await apiPut(`/api/items/${itemId}`, itemInput)
             showToast('消耗品情報を更新しました')
-            onDone?.()
+            onDone?.(data.item)
             await loadItems()
         } catch (err) {
             showToast(err.message)
@@ -140,9 +140,9 @@ function useItems({ showToast, showConfirm }) {
         if (pendingItemIdsRef.current.has(itemId)) return
         addPendingItemId(itemId)
         try {
-            await apiPost(`/api/items/${itemId}/consume?quantity=1`)
+            const data = await apiPost(`/api/items/${itemId}/consume?quantity=1`)
             showToast('残量を1減らしました')
-            onDone?.()
+            onDone?.(data.item)
             await loadItems()
         } catch (err) {
             showToast(err.message)
@@ -155,9 +155,9 @@ function useItems({ showToast, showConfirm }) {
         if (pendingItemIdsRef.current.has(itemId)) return
         addPendingItemId(itemId)
         try {
-            await apiPost(`/api/items/${itemId}/restock?restock_quantity=1`)
+            const data = await apiPost(`/api/items/${itemId}/restock?restock_quantity=1`)
             showToast('残量を更新しました')
-            onDone?.()
+            onDone?.(data.item)
             await loadItems()
         } catch (err) {
             showToast(err.message)
