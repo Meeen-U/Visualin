@@ -98,9 +98,9 @@ function useTasks({ showToast, showConfirm }) {
     // タスク内容を編集する
     async function handleUpdateTask(taskId, taskInput, onDone) {
         try {
-            await apiPut(`/api/tasks/${taskId}`, taskInput)
+            const data = await apiPut(`/api/tasks/${taskId}`, taskInput)
             showToast('タスクの内容を保存しました')
-            onDone?.()
+            onDone?.(data.task)
             await loadTasks()
         } catch (err) {
             showToast(err.message)
@@ -108,10 +108,11 @@ function useTasks({ showToast, showConfirm }) {
     }
 
     // タスクを完了する
-    async function handleCompleteTask(taskId) {
+    async function handleCompleteTask(taskId, onDone) {
         try {
-            await apiPost(`/api/tasks/${taskId}/complete`)
+            const data = await apiPost(`/api/tasks/${taskId}/complete`)
             showToast('タスクを完了として記録しました')
+            onDone?.(data.task)
             await loadTasks()
         } catch (err) {
             showToast(err.message)

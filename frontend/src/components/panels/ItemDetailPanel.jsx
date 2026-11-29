@@ -2,12 +2,10 @@ import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
 import { apiPost } from '../../api/client'
 
-function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, onRestock }) {
+function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock }) {
     const [advice, setAdvice] = useState('')
     const [isPredicting, setIsPredicting] = useState(false)
     const [predictError, setPredictError] = useState('')
-
-    if (!item) return null
 
     async function handlePredict() {
         setIsPredicting(true)
@@ -24,13 +22,7 @@ function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, o
     }
 
     return (
-        <FloatingPanel
-            title="消耗品詳細"
-            isOpen={isOpen}
-            onClose={onClose}
-            initialTop="20%"
-            initialLeft="45%"
-        >
+        <>
             <h3 className="panel-item-title">{item.name}</h3>
             <div className="card-tags">
                 {item.is_alert ? <span className="tag tag-alert">ストック減少</span> : null}
@@ -94,6 +86,29 @@ function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, o
                     削除
                 </button>
             </div>
+        </>
+    )
+}
+
+function ItemDetailPanel({ isOpen, onClose, item, onEdit, onDelete, onConsume, onRestock }) {
+    if (!item) return null
+
+    return (
+        <FloatingPanel
+            title="消耗品詳細"
+            isOpen={isOpen}
+            onClose={onClose}
+            initialTop="20%"
+            initialLeft="45%"
+        >
+            <ItemDetailContent
+                key={item.item_id}
+                item={item}
+                onEdit={onEdit}
+                onDelete={onDelete}
+                onConsume={onConsume}
+                onRestock={onRestock}
+            />
         </FloatingPanel>
     )
 }
