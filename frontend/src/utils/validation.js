@@ -11,8 +11,15 @@ export const TASK_FREQUENCY_MAX = 3650
 export const ITEM_NAME_MAX_LENGTH = 100
 export const ITEM_STOCK_MIN = 0
 export const ITEM_STOCK_MAX = 9999
+export const ITEM_RESTOCK_QUANTITY_MIN = 1
 export const ITEM_PURCHASE_CYCLE_MIN = 1
 export const ITEM_PURCHASE_CYCLE_MAX = 3650
+
+export const ITEM_RESTOCK_QUANTITY_PRESETS = [
+  { label: '+1', quantity: 1 },
+  { label: '+2', quantity: 2 },
+  { label: '+3', quantity: 3 },
+]
 
 export const TASK_FREQUENCY_PRESETS = [
   { label: '毎日(1)', days: 1 },
@@ -303,4 +310,27 @@ export function validateItemForm({
       category: trimmedCategory || null,
     },
   }
+}
+
+/**
+ * 補充数量の入力値を検証する。
+ * 問題なければ { error: '', value }、不備があれば { error, value: null } を返す。
+ */
+export function validateRestockQuantity(rawQuantity, currentStock = 0) {
+  const parsed = parseBoundedInteger(rawQuantity, {
+    min: ITEM_RESTOCK_QUANTITY_MIN,
+    max: ITEM_STOCK_MAX,
+    label: '補充する数量',
+    required: true,
+  })
+  if (parsed.error) {
+    return { error: parsed.error, value: null }
+  }
+  if (currentStock + parsed.value > ITEM_STOCK_MAX) {
+    return {
+      error: `在庫数の上限（${ITEM_STOCK_MAX}）を超えるため補充できません`,
+      value: null,
+    }
+  }
+  return { error: '', value: parsed.value }
 }

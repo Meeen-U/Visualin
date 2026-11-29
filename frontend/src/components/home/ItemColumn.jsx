@@ -95,7 +95,8 @@ function ItemColumn({
                         <button
                             type="button"
                             className="btn btn-secondary"
-                            disabled={pendingItemIds.has(item.item_id)}
+                            disabled={pendingItemIds.has(item.item_id) || item.current_stock <= 0}
+                            title={item.current_stock <= 0 ? '残量が0のため使用できません' : undefined}
                             onClick={() => onConsume(item.item_id)}
                         >
                             ➖ 1つ使う
@@ -104,7 +105,7 @@ function ItemColumn({
                             type="button"
                             className="btn btn-accent"
                             disabled={pendingItemIds.has(item.item_id)}
-                            onClick={() => onRestock(item.item_id)}
+                            onClick={() => onRestock(item.item_id, 1)}
                         >
                             購入完了
                         </button>
