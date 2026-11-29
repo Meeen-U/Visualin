@@ -22,6 +22,7 @@ function TaskColumn({
     onOpenDetail,
     onComplete,
     onOpenRegister,
+    pendingTaskIds = new Set(),
 }) {
     const hasFilter = Boolean(categoryFilter || dueFilter)
     const todayStr = getTodayDateString()
@@ -110,9 +111,10 @@ function TaskColumn({
                             <button
                                 type="button"
                                 className="btn"
+                                disabled={pendingTaskIds.has(task.task_id)}
                                 onClick={() => onComplete(task.task_id)}
                             >
-                                完了にする
+                                {pendingTaskIds.has(task.task_id) ? '処理中...' : '完了にする'}
                             </button>
                         </div>
                     </div>

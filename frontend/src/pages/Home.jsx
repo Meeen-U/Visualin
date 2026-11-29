@@ -136,6 +136,7 @@ function Home() {
               onOpenDetail={openTaskDetail}
               onComplete={(taskId) => taskState.handleCompleteTask(taskId, syncSelectedTask)}
               onOpenRegister={openTaskRegister}
+              pendingTaskIds={taskState.pendingTaskIds}
             />
 
             <ItemColumn
@@ -154,6 +155,7 @@ function Home() {
               onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
               onRestock={(itemId) => itemState.handleRestockItem(itemId, syncSelectedItem)}
               onOpenRegister={() => setOpenPanel('itemRegister')}
+              pendingItemIds={itemState.pendingItemIds}
             />
 
             <AiChatColumn
@@ -184,6 +186,7 @@ function Home() {
         onSubmit={(input) => taskState.handleCreateTask(input, closePanel)}
         categoryOptions={taskState.taskCategoryOptions}
         initialValues={taskInitialValues}
+        isSubmitting={taskState.isSubmitting}
       />
 
       <TaskDetailPanel
@@ -192,6 +195,7 @@ function Home() {
         task={selectedTask}
         onEdit={() => setOpenPanel('taskEdit')}
         onDelete={(taskId) => taskState.handleDeleteTask(taskId, closePanel)}
+        isBusy={Boolean(selectedTask && taskState.pendingTaskIds.has(selectedTask.task_id))}
       />
 
       <TaskEditPanel
@@ -205,6 +209,7 @@ function Home() {
           })
         }
         categoryOptions={taskState.taskCategoryOptions}
+        isSubmitting={taskState.isSubmitting}
       />
 
       <ItemRegisterPanel
@@ -212,6 +217,7 @@ function Home() {
         onClose={closePanel}
         onSubmit={(input) => itemState.handleCreateItem(input, closePanel)}
         categoryOptions={itemState.itemCategoryOptions}
+        isSubmitting={itemState.isSubmitting}
       />
 
       <ItemDetailPanel
@@ -222,6 +228,7 @@ function Home() {
         onDelete={(itemId) => itemState.handleDeleteItem(itemId, closePanel)}
         onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
         onRestock={(itemId) => itemState.handleRestockItem(itemId, syncSelectedItem)}
+        isBusy={Boolean(selectedItem && itemState.pendingItemIds.has(selectedItem.item_id))}
       />
 
       <ItemEditPanel
@@ -235,6 +242,7 @@ function Home() {
           })
         }
         categoryOptions={itemState.itemCategoryOptions}
+        isSubmitting={itemState.isSubmitting}
       />
     </div>
   )

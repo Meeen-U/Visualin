@@ -2,6 +2,44 @@ export const USERNAME_MAX_LENGTH = 50
 export const PASSWORD_MIN_LENGTH = 8
 export const PASSWORD_MAX_BYTES = 72
 
+export const CATEGORY_MAX_LENGTH = 50
+export const TASK_TITLE_MAX_LENGTH = 100
+export const TASK_DESCRIPTION_MAX_LENGTH = 1000
+export const TASK_FREQUENCY_MIN = 1
+export const TASK_FREQUENCY_MAX = 3650
+
+export const ITEM_NAME_MAX_LENGTH = 100
+export const ITEM_STOCK_MIN = 0
+export const ITEM_STOCK_MAX = 9999
+export const ITEM_PURCHASE_CYCLE_MIN = 1
+export const ITEM_PURCHASE_CYCLE_MAX = 3650
+
+export const TASK_FREQUENCY_PRESETS = [
+  { label: '毎日(1)', days: 1 },
+  { label: '3日', days: 3 },
+  { label: '毎週(7)', days: 7 },
+  { label: '隔週(14)', days: 14 },
+  { label: '毎月(30)', days: 30 },
+]
+
+export const TASK_DUE_DATE_PRESETS = [
+  { label: '今日', offsetDays: 0 },
+  { label: '明日', offsetDays: 1 },
+  { label: '1週間後', offsetDays: 7 },
+]
+
+/**
+ * 今日から offsetDays 日後の日付をローカル時刻基準の YYYY-MM-DD 形式で返す。
+ */
+export function getOffsetDateString(offsetDays = 0) {
+  const date = new Date()
+  date.setDate(date.getDate() + offsetDays)
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 /**
  * メールアドレスの形式をチェックし、不備があれば日本語のエラーメッセージを返す。
  * 問題なければ空文字を返す。
@@ -79,4 +117,190 @@ export function validatePasswordConfirm(
     return `${label}が一致しません`
   }
   return ''
+}
+
+function hasMultilineControlChars(value) {
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i)
+    if ((code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127) {
+      return true
+    }
+  }
+  return false
+}
+
+function isValidIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false
+  }
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  )
+}
+
+function parseBoundedInteger(rawValue, { min, max, label, required }) {
+  const trimmed = String(rawValue ?? '').trim()
+  if (!trimmed) {
+    return {
+      value: null,
+      error: required ? `${label}を入力してください` : '',
+    }
+  }
+
+  if (!/^-?\d+$/.test(trimmed)) {
+    return {
+      value: null,
+      error: `${label}は${min}〜${max}の整数で入力してください`,
+    }
+  }
+
+  const parsed = Number(trimmed)
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) {
+    return {
+      value: null,
+      error: `${label}は${min}〜${max}の整数で入力してください`,
+    }
+  }
+
+  return { value: parsed, error: '' }
+}
+
+/**
+ * タスク登録・編集フォームの入力値を検証する。
+ * errors（項目別エラー）と、エラーがない場合に送信用の payload を返す。
+ */
+export function validateTaskForm({ title, category, description, dueDate, frequency }) {
+  const errors = {}
+
+  const trimmedTitle = String(title ?? '').trim()
+  if (!trimmedTitle) {
+    errors.title = '家事の名前を入力してください'
+  } else if (trimmedTitle.length > TASK_TITLE_MAX_LENGTH) {
+    errors.title = `家事の名前は${TASK_TITLE_MAX_LENGTH}文字以内で入力してください`
+  } else if (hasControlChars(trimmedTitle)) {
+    errors.title = '家事の名前に改行や制御文字は使用できません'
+  }
+
+  const trimmedCategory = String(category ?? '').trim()
+  if (trimmedCategory.length > CATEGORY_MAX_LENGTH) {
+    errors.category = `カテゴリは${CATEGORY_MAX_LENGTH}文字以内で入力してください`
+  } else if (hasControlChars(trimmedCategory)) {
+    errors.category = 'カテゴリに改行や制御文字は使用できません'
+  }
+
+  const trimmedDescription = String(description ?? '').trim()
+  if (trimmedDescription.length > TASK_DESCRIPTION_MAX_LENGTH) {
+    errors.description = `説明は${TASK_DESCRIPTION_MAX_LENGTH}文字以内で入力してください`
+  } else if (hasMultilineControlChars(trimmedDescription)) {
+    errors.description = '説明に使用できない制御文字が含まれています'
+  }
+
+  const trimmedDueDate = String(dueDate ?? '').trim()
+  if (trimmedDueDate && !isValidIsoDate(trimmedDueDate)) {
+    errors.dueDate = '次回予定日は正しい日付形式で入力してください'
+  }
+
+  const parsedFrequency = parseBoundedInteger(frequency, {
+    min: TASK_FREQUENCY_MIN,
+    max: TASK_FREQUENCY_MAX,
+    label: '繰り返し間隔',
+    required: true,
+  })
+  if (parsedFrequency.error) {
+    errors.frequency = parsedFrequency.error
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { errors, payload: null }
+  }
+
+  return {
+    errors,
+    payload: {
+      title: trimmedTitle,
+      category: trimmedCategory || null,
+      next_due_date: trimmedDueDate || null,
+      frequency_days: parsedFrequency.value,
+      description: trimmedDescription || null,
+    },
+  }
+}
+
+/**
+ * 消耗品登録・編集フォームの入力値を検証する。
+ * errors（項目別エラー）と、エラーがない場合に送信用の payload を返す。
+ */
+export function validateItemForm({
+  name,
+  currentStock,
+  alertThreshold,
+  purchaseCycle,
+  category,
+}) {
+  const errors = {}
+
+  const trimmedName = String(name ?? '').trim()
+  if (!trimmedName) {
+    errors.name = '消耗品の名前を入力してください'
+  } else if (trimmedName.length > ITEM_NAME_MAX_LENGTH) {
+    errors.name = `消耗品の名前は${ITEM_NAME_MAX_LENGTH}文字以内で入力してください`
+  } else if (hasControlChars(trimmedName)) {
+    errors.name = '消耗品の名称に改行や制御文字は使用できません'
+  }
+
+  const parsedStock = parseBoundedInteger(currentStock, {
+    min: ITEM_STOCK_MIN,
+    max: ITEM_STOCK_MAX,
+    label: '現在の残量',
+    required: true,
+  })
+  if (parsedStock.error) {
+    errors.currentStock = parsedStock.error
+  }
+
+  const parsedThreshold = parseBoundedInteger(alertThreshold, {
+    min: ITEM_STOCK_MIN,
+    max: ITEM_STOCK_MAX,
+    label: 'アラートの残量目安',
+    required: true,
+  })
+  if (parsedThreshold.error) {
+    errors.alertThreshold = parsedThreshold.error
+  }
+
+  const parsedCycle = parseBoundedInteger(purchaseCycle, {
+    min: ITEM_PURCHASE_CYCLE_MIN,
+    max: ITEM_PURCHASE_CYCLE_MAX,
+    label: '購入サイクル',
+    required: false,
+  })
+  if (parsedCycle.error) {
+    errors.purchaseCycle = parsedCycle.error
+  }
+
+  const trimmedCategory = String(category ?? '').trim()
+  if (trimmedCategory.length > CATEGORY_MAX_LENGTH) {
+    errors.category = `カテゴリは${CATEGORY_MAX_LENGTH}文字以内で入力してください`
+  } else if (hasControlChars(trimmedCategory)) {
+    errors.category = 'カテゴリに改行や制御文字は使用できません'
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { errors, payload: null }
+  }
+
+  return {
+    errors,
+    payload: {
+      name: trimmedName,
+      current_stock: parsedStock.value,
+      alert_threshold: parsedThreshold.value,
+      purchase_cycle: parsedCycle.value,
+      category: trimmedCategory || null,
+    },
+  }
 }
