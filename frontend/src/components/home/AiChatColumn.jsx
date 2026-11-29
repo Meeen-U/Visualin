@@ -2,7 +2,7 @@ function AiChatColumn({
     chatMessages,
     chatInput,
     onChatInputChange,
-    onChatKeyPress,
+    onChatKeyDown,
     isAiLoading,
     chatAreaRef,
     onSendChat,
@@ -88,7 +88,7 @@ function AiChatColumn({
                             >
                                 キャンセル
                             </button>
-                            <button type="button" className="btn" onClick={onProposeTasks}>
+                            <button type="button" className="btn" onClick={onProposeTasks} disabled={isAiLoading}>
                                 提案してもらう
                             </button>
                         </div>
@@ -99,6 +99,7 @@ function AiChatColumn({
                             type="button"
                             className="chat-season-trigger"
                             onClick={() => onShowSeasonForm(true)}
+                            disabled={isAiLoading}
                         >
                             季節の家事を提案してもらう
                         </button>
@@ -111,9 +112,9 @@ function AiChatColumn({
                         placeholder="入力例：車内の清掃、衣替え"
                         value={chatInput}
                         onChange={(e) => onChatInputChange(e.target.value)}
-                        onKeyPress={onChatKeyPress}
+                        onKeyDown={onChatKeyDown}
                     />
-                    <button type="button" className="btn" onClick={onSendChat}>
+                    <button type="button" className="btn" onClick={onSendChat} disabled={isAiLoading}>
                         送信
                     </button>
                 </div>

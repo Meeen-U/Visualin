@@ -619,10 +619,14 @@ textarea.input-error:focus {
     font-family: inherit;
     transition: background .15s ease, border-color .15s ease;
 }
-.chat-season-trigger:hover {
+.chat-season-trigger:hover:not(:disabled) {
     background: var(--sticky-yellow);
     border-color: var(--ink);
     border-style: solid;
+}
+.chat-season-trigger:disabled {
+    opacity: .45;
+    cursor: not-allowed;
 }
 .chat-season-form {
     padding: 14px;

@@ -1,6 +1,29 @@
 import { useState, useRef, useEffect } from 'react'
 import { apiPost } from '../api/client'
 
+const LIVING_ENV_STORAGE_KEY = 'visualin_living_environment'
+const LIVING_ENV_OPTIONS = ['一人暮らし', 'ファミリー世帯', 'ペットあり']
+
+function getCurrentSeason() {
+    const month = new Date().getMonth() + 1
+    if (month >= 3 && month <= 5) return '春'
+    if (month >= 6 && month <= 8) return '夏'
+    if (month >= 9 && month <= 11) return '秋'
+    return '冬'
+}
+
+function getInitialLivingEnvironment() {
+    try {
+        const saved = localStorage.getItem(LIVING_ENV_STORAGE_KEY)
+        if (saved && LIVING_ENV_OPTIONS.includes(saved)) {
+            return saved
+        }
+    } catch {
+        // localStorageが利用できない環境ではデフォルト値を使う
+    }
+    return LIVING_ENV_OPTIONS[0]
+}
+
 // AIチャットのカスタムフック
 
 function useAiChat({ onRegisterTask }) {
@@ -10,8 +33,8 @@ function useAiChat({ onRegisterTask }) {
     const [chatInput, setChatInput] = useState('')
     const [isAiLoading, setIsAiLoading] = useState(false)
     const [showSeasonForm, setShowSeasonForm] = useState(false)
-    const [season, setSeason] = useState('夏')
-    const [livingEnvironment, setLivingEnvironment] = useState('一人暮らし')
+    const [season, setSeason] = useState(getCurrentSeason)
+    const [livingEnvironment, setLivingEnvironment] = useState(getInitialLivingEnvironment)
 
     const chatAreaRef = useRef(null)
     const chatMessageIdRef = useRef(1)
@@ -46,6 +69,7 @@ function useAiChat({ onRegisterTask }) {
     }
 
     async function handleProposeTasks() {
+        if (isAiLoading) return
         setShowSeasonForm(false)
         addChatMessage('user', `季節「${season}」・住環境「${livingEnvironment}」でおすすめの家事を教えて`)
         setIsAiLoading(true)
@@ -68,8 +92,20 @@ function useAiChat({ onRegisterTask }) {
         }
     }
 
-    function handleChatKeyPress(e) {
-        if (e.key === 'Enter') handleSendChat()
+    function handleChatKeyDown(e) {
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            handleSendChat()
+        }
+    }
+
+    function updateLivingEnvironment(value) {
+        setLivingEnvironment(value)
+        try {
+            localStorage.setItem(LIVING_ENV_STORAGE_KEY, value)
+        } catch {
+            // localStorageが利用できない環境では保存をスキップ
+        }
     }
 
     function clearChat() {
@@ -78,7 +114,11 @@ function useAiChat({ onRegisterTask }) {
     }
 
     function openTaskRegisterFromSubtask(subtask) {
-        onRegisterTask({ title: subtask.title, frequency_days: subtask.frequency_days })
+        onRegisterTask({
+            title: subtask.title,
+            frequency_days: subtask.frequency_days,
+            description: subtask.description ?? '',
+        })
     }
 
     return {
@@ -91,11 +131,11 @@ function useAiChat({ onRegisterTask }) {
         season,
         setSeason,
         livingEnvironment,
-        setLivingEnvironment,
+        setLivingEnvironment: updateLivingEnvironment,
         chatAreaRef,
         handleSendChat,
         handleProposeTasks,
-        handleChatKeyPress,
+        handleChatKeyDown,
         clearChat,
         openTaskRegisterFromSubtask,
     }
