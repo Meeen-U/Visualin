@@ -82,9 +82,9 @@ function useItems({ showToast, showConfirm }) {
 
     async function handleUpdateItem(itemId, itemInput, onDone) {
         try {
-            await apiPut(`/api/items/${itemId}`, itemInput)
+            const data = await apiPut(`/api/items/${itemId}`, itemInput)
             showToast('消耗品情報を更新しました')
-            onDone?.()
+            onDone?.(data.item)
             await loadItems()
         } catch (err) {
             showToast(err.message)
@@ -107,9 +107,9 @@ function useItems({ showToast, showConfirm }) {
 
     async function handleConsumeItem(itemId, onDone) {
         try {
-            await apiPost(`/api/items/${itemId}/consume?quantity=1`)
+            const data = await apiPost(`/api/items/${itemId}/consume?quantity=1`)
             showToast('残量を1減らしました')
-            onDone?.()
+            onDone?.(data.item)
             await loadItems()
         } catch (err) {
             showToast(err.message)
@@ -118,9 +118,9 @@ function useItems({ showToast, showConfirm }) {
 
     async function handleRestockItem(itemId, onDone) {
         try {
-            await apiPost(`/api/items/${itemId}/restock?restock_quantity=1`)
+            const data = await apiPost(`/api/items/${itemId}/restock?restock_quantity=1`)
             showToast('残量を更新しました')
-            onDone?.()
+            onDone?.(data.item)
             await loadItems()
         } catch (err) {
             showToast(err.message)
