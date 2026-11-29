@@ -162,7 +162,7 @@ function Home() {
               chatMessages={aiChat.chatMessages}
               chatInput={aiChat.chatInput}
               onChatInputChange={aiChat.setChatInput}
-              onChatKeyPress={aiChat.handleChatKeyPress}
+              onChatKeyDown={aiChat.handleChatKeyDown}
               isAiLoading={aiChat.isAiLoading}
               chatAreaRef={aiChat.chatAreaRef}
               onSendChat={aiChat.handleSendChat}
