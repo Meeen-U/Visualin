@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { ConfirmContext } from './useConfirm'
 
 export function ConfirmProvider({ children }) {
@@ -12,19 +12,41 @@ export function ConfirmProvider({ children }) {
     })
   }, [])
 
-  function handleAnswer(result) {
+  const handleAnswer = useCallback((result) => {
     setMessage(null)
     if (resolveRef.current) {
       resolveRef.current(result)
       resolveRef.current = null
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!message) return
+
+    function onKeyDown(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        handleAnswer(false)
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [message, handleAnswer])
 
   return (
     <ConfirmContext.Provider value={showConfirm}>
       {children}
       {message ? (
-        <div className="confirm-overlay">
+        <div
+          className="confirm-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) handleAnswer(false)
+          }}
+        >
           <div className="confirm-dialog" role="dialog" aria-modal="true">
             <p className="confirm-message">{message}</p>
             <div className="panel-actions">

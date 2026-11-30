@@ -39,13 +39,18 @@ function FloatingPanelContent({ title, onClose, initialTop, initialLeft, childre
         getInitialClampedPosition(initialTop, initialLeft)
     )
     const [zIndex, setZIndex] = useState(() => ++globalPanelZIndex)
+    const [isMobile, setIsMobile] = useState(
+        () => typeof window !== 'undefined' && window.innerWidth <= 720
+    )
     const dragState = useRef({ dragging: false, startX: 0, startY: 0 })
 
     const cleanupDragRef = useRef(null)
 
     useEffect(() => {
         function handleResize() {
-            if (!panelRef.current) return
+            const mobile = window.innerWidth <= 720
+            setIsMobile(mobile)
+            if (!panelRef.current || mobile) return
             const rect = panelRef.current.getBoundingClientRect()
             setPosition((prev) => clampPosition(prev.left, prev.top, rect.width, rect.height))
         }
@@ -56,11 +61,24 @@ function FloatingPanelContent({ title, onClose, initialTop, initialLeft, childre
         }
     }, [])
 
+    useEffect(() => {
+        function handleKeyDown(e) {
+            if (e.key === 'Escape') {
+                onClose()
+            }
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown)
+        }
+    }, [onClose])
+
     function bringToFront() {
         setZIndex(++globalPanelZIndex)
     }
 
     function handleMouseDown(e) {
+        if (isMobile) return
         bringToFront()
         dragState.current = {
             dragging: true,
@@ -94,31 +112,43 @@ function FloatingPanelContent({ title, onClose, initialTop, initialLeft, childre
         document.addEventListener('mousemove', onMouseMove)
         document.addEventListener('mouseup', onMouseUp)
     }
+    function handleOverlayMouseDown(e) {
+        if (e.target === e.currentTarget) {
+            onClose()
+        }
+    }
+
+    const panelStyle = isMobile
+        ? { display: 'block', zIndex }
+        : {
+              display: 'block',
+              top: `${position.top}px`,
+              left: `${position.left}px`,
+              zIndex,
+          }
+
     return (
-        <div
-            ref={panelRef}
-            className="floating-panel"
-            style={{
-                display: 'block',
-                top: `${position.top}px`,
-                left: `${position.left}px`,
-                zIndex,
-            }}
-            onMouseDown={bringToFront}
-        >
-            <div className="panel-header" onMouseDown={handleMouseDown}>
-                <span>{title}</span>
-                <button
-                    type="button"
-                    className="panel-close"
-                    aria-label="閉じる"
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={onClose}
-                >
-                    ×
-                </button>
+        <div className="panel-overlay" style={{ zIndex }} onMouseDown={handleOverlayMouseDown}>
+            <div
+                ref={panelRef}
+                className="floating-panel"
+                style={panelStyle}
+                onMouseDown={bringToFront}
+            >
+                <div className="panel-header" onMouseDown={handleMouseDown}>
+                    <span>{title}</span>
+                    <button
+                        type="button"
+                        className="panel-close"
+                        aria-label="閉じる"
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={onClose}
+                    >
+                        ×
+                    </button>
+                </div>
+                <div className="panel-content">{children}</div>
             </div>
-            <div className="panel-content">{children}</div>
         </div>
     )
 }
