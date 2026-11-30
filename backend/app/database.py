@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
+from sqlalchemy.engine import Engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
@@ -19,11 +20,28 @@ connect_args = (
 # データベースエンジンの作成
 engine = create_engine(SQLALCHEMY_DATABASE_URL, connect_args=connect_args)
 
+
+def _set_sqlite_pragma(dbapi_connection, connection_record) -> None:
+    """SQLite接続時に外部キー制約を有効化する"""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
+
+def enable_sqlite_foreign_keys(target_engine: Engine) -> None:
+    """指定されたSQLiteエンジンに外部キー制約有効化リスナーを登録する"""
+    if target_engine.dialect.name == "sqlite":
+        event.listen(target_engine, "connect", _set_sqlite_pragma)
+
+
+enable_sqlite_foreign_keys(engine)
+
 # DBセッションを作るためのセッションローカル
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 # モデルのベースクラス
 Base = declarative_base()
+
 
 # 各APIエンドポイントでDBセッションを使うための依存関係
 def get_db():
@@ -40,5 +58,3 @@ def init_db():
     for table in Base.metadata.sorted_tables:
         for index in table.indexes:
             index.create(bind=engine, checkfirst=True)
-        
-    
