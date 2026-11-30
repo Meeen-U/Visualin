@@ -1,8 +1,9 @@
 from datetime import date, datetime
 from typing import Optional
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.validators import (
+    ENTITY_ID_MAX,
     OptionalCategoryStr,
     OptionalIsoDate,
     StrictBoolField,
@@ -98,5 +99,21 @@ class TaskHistoryListResponse(BaseModel):
 
 
 class TaskCompleteResponse(BaseModel):
+    message: str
+    task: TaskResponse
+    history_id: int
+    previous_is_completed: bool
+    previous_next_due_date: Optional[date] = None
+
+
+class TaskCompleteUndoRequest(BaseModel):
+    """タスク完了取り消し時のリクエスト"""
+    history_id: int = Field(..., ge=1, le=ENTITY_ID_MAX)
+    previous_is_completed: bool
+    previous_next_due_date: Optional[date] = None
+
+
+class TaskCompleteUndoResponse(BaseModel):
+    """タスク完了取り消し時のレスポンス"""
     message: str
     task: TaskResponse

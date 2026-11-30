@@ -24,6 +24,7 @@ from app.schemas.item import (
     ItemHistoryListResponse,
     ItemStockUpdateResponse,
     ItemRestockResponse,
+    ItemUndoResponse,
 )
 
 ItemIdPath = Annotated[int, Path(ge=1, le=ENTITY_ID_MAX, description="対象消耗品のID")]
@@ -195,6 +196,7 @@ def consume_item(
             detail="残量が不足しているため、その数量は減らせません",
         )
     
+    previous_stock = item.current_stock
     item.current_stock -= quantity
 
     history = ItemHistory(
@@ -206,10 +208,13 @@ def consume_item(
     db.add(history)
     db.commit()
     db.refresh(item)
+    db.refresh(history)
 
     return ItemStockUpdateResponse(
         message="残量を更新しました",
         item=_to_item_response(item),
+        history_id=history.id,
+        previous_stock=previous_stock,
     )
 
 
@@ -236,6 +241,7 @@ def restock_item(
             detail=f"在庫数の上限（{ITEM_STOCK_MAX}）を超えるため補充できません",
         )
 
+    previous_stock = item.current_stock
     item.current_stock += restock_quantity
 
     history = ItemHistory(
@@ -247,9 +253,63 @@ def restock_item(
     db.add(history)
     db.commit()
     db.refresh(item)
+    db.refresh(history)
 
     return ItemRestockResponse(
         message="購入を記録し、残量を更新しました",
+        item=_to_item_response(item),
+        history_id=history.id,
+        previous_stock=previous_stock,
+    )
+
+
+@router.post("/{item_id}/histories/{history_id}/undo", response_model=ItemUndoResponse)
+def undo_item_history(
+    item_id: ItemIdPath,
+    history_id: int = Path(ge=1, le=ENTITY_ID_MAX, description="取り消す履歴のID"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """直前の消耗品操作（消費・補充）を取り消し、在庫数と履歴を元に戻す"""
+    item = _get_owned_item(item_id, current_user, db)
+
+    history = (
+        db.query(ItemHistory)
+        .filter(ItemHistory.item_id == item.id, ItemHistory.id == history_id)
+        .first()
+    )
+    if history is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="取り消す対象の履歴が見つかりません",
+        )
+
+    latest_history = (
+        db.query(ItemHistory)
+        .filter(ItemHistory.item_id == item.id)
+        .order_by(ItemHistory.executed_at.desc(), ItemHistory.id.desc())
+        .first()
+    )
+    if latest_history is None or latest_history.id != history.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="直前の操作ではないため取り消せません",
+        )
+
+    restored_stock = item.current_stock - history.quantity_changed
+    if restored_stock < 0 or restored_stock > ITEM_STOCK_MAX:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="在庫数を元に戻せません",
+        )
+
+    item.current_stock = restored_stock
+    db.delete(history)
+    db.commit()
+    db.refresh(item)
+
+    return ItemUndoResponse(
+        message="操作を取り消しました",
         item=_to_item_response(item),
     )
 
