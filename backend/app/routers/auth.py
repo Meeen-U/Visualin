@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
+from app.mailer import send_password_reset_email
+from app.models.password_reset_token import PasswordResetToken
 from app.models.user import User
 from app.schemas.user import (
     UserRegister,
@@ -12,11 +15,29 @@ from app.schemas.user import (
     LoginResponse,
     LogoutResponse,
     PasswordResetRequest,
+    PasswordResetConfirmRequest,
     PasswordResetResponse,
 )
-from app.security import hash_password, verify_password, create_access_token
+from app.security import (
+    PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
+    hash_password,
+    verify_password,
+    create_access_token,
+    generate_password_reset_token,
+    hash_reset_token,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["認証"])
+
+PASSWORD_RESET_REQUEST_MESSAGE = "登録されている場合は再設定用の案内を送信しました"
+INVALID_RESET_TOKEN_MESSAGE = "無効または期限切れのリセットトークンです"
+
+
+def _to_utc(dt: datetime) -> datetime:
+    """SQLite等でnaive datetimeとして返る場合もUTCとして比較可能にする"""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 @router.post("/register", response_model=RegisterResponse)
@@ -77,21 +98,95 @@ def logout():
     """
     return LogoutResponse(message="ログアウトしました")
 
-@router.post("/password-reset", response_model=PasswordResetResponse)
-def reset_password(request: PasswordResetRequest, db: Session = Depends(get_db)):
+@router.post("/password-reset/request", response_model=PasswordResetResponse)
+def request_password_reset(
+    request: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """
-    メールアドレスを指定してパスワードを新しく更新。
-    セキュリティ度返しの設計なので個人利用にとどめる
+    パスワード再設定を申請する。
+    User Enumeration対策として、メールアドレスの登録有無にかかわらず常に同一メッセージを返す。
     """
     user = db.query(User).filter(User.email == request.email).first()
 
+    if user:
+        now = datetime.now(timezone.utc)
+
+        # 同一ユーザーの既存未使用トークンは無効化する
+        (
+            db.query(PasswordResetToken)
+            .filter(
+                PasswordResetToken.user_id == user.id,
+                PasswordResetToken.used_at.is_(None),
+            )
+            .update({PasswordResetToken.used_at: now}, synchronize_session=False)
+        )
+
+        raw_token = generate_password_reset_token()
+        token_record = PasswordResetToken(
+            user_id=user.id,
+            token_hash=hash_reset_token(raw_token),
+            expires_at=now + timedelta(minutes=PASSWORD_RESET_TOKEN_EXPIRE_MINUTES),
+        )
+        db.add(token_record)
+        db.commit()
+
+        background_tasks.add_task(
+            send_password_reset_email,
+            user.email,
+            raw_token,
+            PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
+        )
+
+    return PasswordResetResponse(message=PASSWORD_RESET_REQUEST_MESSAGE)
+
+
+@router.post("/password-reset/confirm", response_model=PasswordResetResponse)
+def confirm_password_reset(
+    request: PasswordResetConfirmRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    有効期限内・未使用のワンタイムトークンを検証し、新しいパスワードを設定する。
+    """
+    now = datetime.now(timezone.utc)
+    token_hash = hash_reset_token(request.token)
+
+    token_record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == token_hash)
+        .first()
+    )
+
+    if (
+        token_record is None
+        or token_record.used_at is not None
+        or _to_utc(token_record.expires_at) <= now
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=INVALID_RESET_TOKEN_MESSAGE,
+        )
+
+    user = db.query(User).filter(User.id == token_record.user_id).first()
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="このメールアドレスは登録されていません",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=INVALID_RESET_TOKEN_MESSAGE,
         )
 
     user.password_hash = hash_password(request.new_password)
+
+    # 使用したトークンおよび同一ユーザーの残存未使用トークンをすべて無効化
+    (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used_at.is_(None),
+        )
+        .update({PasswordResetToken.used_at: now}, synchronize_session=False)
+    )
     db.commit()
 
     return PasswordResetResponse(message="パスワードを再設定しました")
