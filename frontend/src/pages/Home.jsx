@@ -101,6 +101,13 @@ function Home() {
     setSelectedItem((prev) => (prev?.item_id === updatedItem.item_id ? updatedItem : prev))
   }
 
+  const todayLabel = new Intl.DateTimeFormat('ja-JP', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    weekday: 'short',
+  }).format(new Date())
+
   const mobileTabs = [
     { id: 'tasks', label: 'タスク' },
     { id: 'items', label: '消耗品', badgeCount: itemState.alertCount },
@@ -109,18 +116,44 @@ function Home() {
 
   return (
     <div className="container">
-      <header>
-        <span>家事可視化アプリ びじゅありん</span>
-        <a
-          href="#"
-          onClick={(e) => {
-            e.preventDefault()
-            handleLogout()
-          }}
-        >
-          ログアウト
-        </a>
-      </header>
+      <div className="sticky-top-bar">
+        <header>
+          <div className="header-title-group">
+            <span className="header-title">家事可視化アプリ びじゅありん</span>
+            <span className="header-date">{todayLabel}</span>
+          </div>
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault()
+              handleLogout()
+            }}
+          >
+            ログアウト
+          </a>
+        </header>
+
+        {!isLoading && !errorMessage && (
+          <nav className="mobile-tab-bar" role="tablist" aria-label="表示切り替え">
+            {mobileTabs.map((tab) => {
+              const isActive = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`mobile-tab-btn${isActive ? ' is-active' : ''}`}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <span>{tab.label}</span>
+                  {tab.badgeCount > 0 && <span className="badge">{tab.badgeCount}</span>}
+                </button>
+              )
+            })}
+          </nav>
+        )}
+      </div>
 
       <div className="content">
         {isLoading ? (
@@ -128,27 +161,7 @@ function Home() {
         ) : errorMessage ? (
           <div className="empty-state text-alert">{errorMessage}</div>
         ) : (
-          <>
-            <nav className="mobile-tab-bar" role="tablist" aria-label="表示切り替え">
-              {mobileTabs.map((tab) => {
-                const isActive = activeTab === tab.id
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    className={`mobile-tab-btn${isActive ? ' is-active' : ''}`}
-                    onClick={() => setActiveTab(tab.id)}
-                  >
-                    <span>{tab.label}</span>
-                    {tab.badgeCount > 0 && <span className="badge">{tab.badgeCount}</span>}
-                  </button>
-                )
-              })}
-            </nav>
-
-            <div className="dashboard-grid" data-active-tab={activeTab}>
+          <div className="dashboard-grid" data-active-tab={activeTab}>
             <TaskColumn
               tasks={taskState.tasks}
               taskCategoryOptions={taskState.taskCategoryOptions}
@@ -205,8 +218,7 @@ function Home() {
               onLivingEnvironmentChange={aiChat.setLivingEnvironment}
               onProposeTasks={aiChat.handleProposeTasks}
             />
-            </div>
-          </>
+          </div>
         )}
       </div>
 
