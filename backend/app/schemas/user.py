@@ -59,13 +59,24 @@ class LogoutResponse(BaseModel):
 
 
 class PasswordResetRequest(BaseModel):
-    """パスワードリセットリクエスト時にクライアントから受け取るデータ"""
+    """パスワードリセット申請時にクライアントから受け取るデータ"""
     email: EmailStr
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    """パスワード再設定確定時にクライアントから受け取るデータ"""
+    token: str = Field(min_length=1, max_length=512)
     new_password: PasswordStr
     new_password_confirm: Optional[str] = None
 
     @model_validator(mode="after")
-    def validate_new_password_match(self) -> "PasswordResetRequest":
+    def validate_confirm_fields(self) -> "PasswordResetConfirmRequest":
+        self.token = self.token.strip()
+        if not self.token:
+            raise PydanticCustomError(
+                "token_empty",
+                "リセットトークンを指定してください",
+            )
         if (
             self.new_password_confirm is not None
             and self.new_password != self.new_password_confirm
@@ -78,5 +89,5 @@ class PasswordResetRequest(BaseModel):
 
 
 class PasswordResetResponse(BaseModel):
-    """パスワードリセット成功時のレスポンス"""
+    """パスワードリセット申請・再設定時のレスポンス"""
     message: str

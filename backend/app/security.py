@@ -1,4 +1,6 @@
+import hashlib
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from passlib.context import CryptContext
@@ -24,6 +26,20 @@ if not SECRET_KEY:
     )
 ALGORITHM = os.getenv("ALGORITHM", "HS256")
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 1440))
+
+# パスワードリセットトークンの有効期限（分）: デフォルト10分
+_raw_reset_expire = int(os.getenv("PASSWORD_RESET_TOKEN_EXPIRE_MINUTES", 10))
+PASSWORD_RESET_TOKEN_EXPIRE_MINUTES = _raw_reset_expire if _raw_reset_expire > 0 else 10
+
+
+def generate_password_reset_token() -> str:
+    """暗号学的に安全なランダムなパスワードリセットトークンを生成"""
+    return secrets.token_urlsafe(32)
+
+
+def hash_reset_token(raw_token: str) -> str:
+    """パスワードリセットトークンをSHA-256でハッシュ化（DB保存・照合用）"""
+    return hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
 
 def hash_password(password: str) -> str:
