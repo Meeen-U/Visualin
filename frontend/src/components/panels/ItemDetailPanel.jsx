@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
 import { apiPost } from '../../api/client'
+import useEntityHistories from '../../hooks/useEntityHistories'
+import { formatHistoryDateTime } from '../../utils/dateFormat'
 import {
     ITEM_RESTOCK_QUANTITY_MIN,
     ITEM_RESTOCK_QUANTITY_PRESETS,
@@ -8,12 +10,44 @@ import {
     validateRestockQuantity,
 } from '../../utils/validation'
 
+const HISTORY_LIMIT = 10
+const AI_PREDICT_MIN_HISTORY = 2
+
+function getHistoryActionMeta(actionType) {
+    if (actionType === 'restock') {
+        return { label: '購入・補充', badgeClass: 'history-badge-restock' }
+    }
+    return { label: '使用', badgeClass: 'history-badge-consume' }
+}
+
+function formatQuantityChange(actionType, quantityChanged) {
+    const num = Number(quantityChanged)
+    if (Number.isNaN(num)) return ''
+    if (num > 0) return `+${num}`
+    if (num < 0) return `${num}`
+    return actionType === 'restock' ? `+${num}` : `${num}`
+}
+
 function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBusy = false }) {
     const [restockQuantity, setRestockQuantity] = useState('1')
     const [restockError, setRestockError] = useState('')
     const [advice, setAdvice] = useState('')
     const [isPredicting, setIsPredicting] = useState(false)
     const [predictError, setPredictError] = useState('')
+
+    const {
+        histories,
+        total: historyTotal,
+        error: historyError,
+        isLoading: isHistoryLoading,
+    } = useEntityHistories(
+        `/api/items/${item.item_id}/histories?limit=${HISTORY_LIMIT}`,
+        String(item.current_stock),
+    )
+
+    const isInsufficientHistory =
+        !isHistoryLoading && !historyError && historyTotal < AI_PREDICT_MIN_HISTORY
+    const isPredictDisabled = isPredicting || isBusy || isHistoryLoading || isInsufficientHistory
 
     const remainingCapacity = Math.max(0, ITEM_STOCK_MAX - item.current_stock)
     const isOutOfStock = item.current_stock <= 0
@@ -46,7 +80,7 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
     }
 
     async function handlePredict() {
-        if (isPredicting || isBusy) return
+        if (isPredictDisabled) return
         setIsPredicting(true)
         setPredictError('')
         setAdvice('')
@@ -159,10 +193,15 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
                     type="button"
                     className="btn btn-secondary"
                     onClick={handlePredict}
-                    disabled={isPredicting || isBusy}
+                    disabled={isPredictDisabled}
                 >
                     {isPredicting ? '予測中...' : '購入時期をAIに予測してもらう'}
                 </button>
+                {isInsufficientHistory ? (
+                    <p className="history-hint">
+                        あと{AI_PREDICT_MIN_HISTORY - historyTotal}回記録すると AI 予測が利用できます（現在 {historyTotal} 件）
+                    </p>
+                ) : null}
                 {advice ? <p className="ai-advice-box">{advice}</p> : null}
                 {predictError ? (
                     <p className="text-alert" style={{ marginTop: '10px', fontSize: '0.88rem' }}>
@@ -170,6 +209,48 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
                     </p>
                 ) : null}
             </div>
+
+            <section className="history-section" aria-label="最近の消費・購入履歴">
+                <h4 className="history-title">
+                    {!isHistoryLoading && !historyError
+                        ? `最近の消費・購入履歴（全${historyTotal}件）`
+                        : '最近の消費・購入履歴'}
+                </h4>
+                {isHistoryLoading ? (
+                    <p className="history-empty">読み込み中...</p>
+                ) : historyError ? (
+                    <p className="history-error" role="alert">
+                        {historyError}
+                    </p>
+                ) : histories.length === 0 ? (
+                    <p className="history-empty">まだ消費・購入履歴がありません</p>
+                ) : (
+                    <ul className="history-list">
+                        {histories.map((entry) => {
+                            const { label, badgeClass } = getHistoryActionMeta(entry.action_type)
+                            const quantityLabel = formatQuantityChange(
+                                entry.action_type,
+                                entry.quantity_changed
+                            )
+                            return (
+                                <li key={entry.id} className="history-item">
+                                    <span className="history-item-main">
+                                        <span className={`history-badge ${badgeClass}`}>
+                                            {label}
+                                        </span>
+                                        {quantityLabel ? (
+                                            <span className="history-quantity">{quantityLabel}</span>
+                                        ) : null}
+                                    </span>
+                                    <span className="history-date">
+                                        {formatHistoryDateTime(entry.executed_at)}
+                                    </span>
+                                </li>
+                            )
+                        })}
+                    </ul>
+                )}
+            </section>
 
             <div className="panel-actions">
                 <button type="button" className="btn btn-secondary" onClick={onEdit} disabled={isPredicting}>

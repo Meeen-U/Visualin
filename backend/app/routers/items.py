@@ -7,7 +7,7 @@ from app.models.user import User
 from app.models.item import Item, ItemHistory
 from app.pagination import paginate, paging_query
 from app.security import get_current_user
-from app.time_utils import utc_now
+from app.time_utils import to_jst, utc_now
 from app.schemas.validators import CATEGORY_MAX_LENGTH, ENTITY_ID_MAX
 from app.schemas.item import (
     ITEM_QUANTITY_MAX,
@@ -20,6 +20,8 @@ from app.schemas.item import (
     ItemCreateResponse,
     ItemUpdateResponse,
     ItemDeleteResponse,
+    ItemHistoryResponse,
+    ItemHistoryListResponse,
     ItemStockUpdateResponse,
     ItemRestockResponse,
 )
@@ -249,4 +251,38 @@ def restock_item(
     return ItemRestockResponse(
         message="購入を記録し、残量を更新しました",
         item=_to_item_response(item),
+    )
+
+
+def _to_item_history_response(history: ItemHistory) -> ItemHistoryResponse:
+    """DBのItemHistoryモデルをJST付きレスポンススキーマに変換する"""
+    return ItemHistoryResponse(
+        id=history.id,
+        action_type=history.action_type,
+        quantity_changed=history.quantity_changed,
+        executed_at=to_jst(history.executed_at),
+    )
+
+
+@router.get("/{item_id}/histories", response_model=ItemHistoryListResponse)
+def get_item_histories(
+    item_id: ItemIdPath,
+    limit: int = Query(10, ge=1, le=50, description="取得する直近履歴の最大件数"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """指定消耗品の消費・補充履歴を新しい順に取得する"""
+    item = _get_owned_item(item_id, current_user, db)
+
+    base_query = db.query(ItemHistory).filter(ItemHistory.item_id == item.id)
+    histories = (
+        base_query.order_by(ItemHistory.executed_at.desc(), ItemHistory.id.desc())
+        .limit(limit)
+        .all()
+    )
+    total = len(histories) if len(histories) < limit else base_query.count()
+
+    return ItemHistoryListResponse(
+        histories=[_to_item_history_response(h) for h in histories],
+        total=total,
     )

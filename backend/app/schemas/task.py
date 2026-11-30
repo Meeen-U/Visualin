@@ -91,6 +91,12 @@ class TaskHistoryResponse(BaseModel):
     executed_at: datetime
 
 
+class TaskHistoryListResponse(BaseModel):
+    """タスク完了履歴一覧のレスポンス"""
+    histories: list[TaskHistoryResponse]
+    total: int
+
+
 class TaskCompleteResponse(BaseModel):
     message: str
     task: TaskResponse
