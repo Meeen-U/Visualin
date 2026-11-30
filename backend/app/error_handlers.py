@@ -27,7 +27,8 @@ _FIELD_LABELS: dict[str, tuple[str, str]] = {
     "password_confirm": ("確認用パスワード", ""),
     "new_password": ("新しいパスワード", ""),
     "new_password_confirm": ("確認用の新しいパスワード", ""),
-    "task_name": ("家事の名前", ""),
+    "token": ("リセットトークン", ""),
+    "task_name": ("相談する家事の内容", ""),
     "season": ("季節", ""),
     "living_environment": ("住環境", ""),
     "task_id": ("タスクID", ""),
@@ -97,6 +98,9 @@ def _format_single_error(
         if isinstance(msg, str) and msg.strip():
             return msg.strip()
         return "パスワードが一致しません"
+
+    if err_type == "token_empty":
+        return "リセットトークンを指定してください"
 
     if source == "body" and field is None:
         return "リクエストボディを正しいJSON形式で送信してください"
@@ -211,6 +215,20 @@ def format_validation_error(errors: list[dict], path: str = "") -> str:
     return "入力内容に誤りがあります。各項目を確認してください"
 
 
+def _sanitize_errors_for_response(errors: list[dict]) -> list[dict]:
+    """平文パスワード等の入力値エコーバックを防ぐため input / url を除去する"""
+    sanitized: list[dict] = []
+    for err in errors:
+        sanitized.append(
+            {
+                "loc": err.get("loc", ()),
+                "type": err.get("type", ""),
+                "msg": err.get("msg", ""),
+            }
+        )
+    return sanitized
+
+
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     """422バリデーションエラー時に分かりやすい日本語メッセージを返す"""
     errors = exc.errors()
@@ -218,6 +236,6 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content={
             "detail": format_validation_error(errors, path=request.url.path),
-            "errors": jsonable_encoder(errors),
+            "errors": jsonable_encoder(_sanitize_errors_for_response(errors)),
         },
     )

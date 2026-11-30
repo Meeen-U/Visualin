@@ -1,3 +1,5 @@
+import { AI_TASK_NAME_MAX_LENGTH } from '../../hooks/useAiChat'
+
 function AiChatColumn({
     chatMessages,
     chatInput,
@@ -109,12 +111,18 @@ function AiChatColumn({
                 <div className="chat-input-area">
                     <input
                         type="text"
+                        maxLength={AI_TASK_NAME_MAX_LENGTH}
                         placeholder="入力例：車内の清掃、衣替え"
                         value={chatInput}
                         onChange={(e) => onChatInputChange(e.target.value)}
                         onKeyDown={onChatKeyDown}
                     />
-                    <button type="button" className="btn" onClick={onSendChat} disabled={isAiLoading}>
+                    <button
+                        type="button"
+                        className="btn"
+                        onClick={onSendChat}
+                        disabled={isAiLoading || !chatInput.trim()}
+                    >
                         送信
                     </button>
                 </div>

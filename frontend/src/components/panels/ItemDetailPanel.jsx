@@ -33,16 +33,31 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
         const succeeded = await onRestock(item.item_id, value)
         if (succeeded) {
             setRestockQuantity('1')
+            setPredictError('')
+            setAdvice('')
         }
     }
 
+    async function handleConsumeClick() {
+        if (isBusy || isPredicting || isOutOfStock) return
+        await onConsume(item.item_id)
+        setPredictError('')
+        setAdvice('')
+    }
+
     async function handlePredict() {
+        if (isPredicting || isBusy) return
         setIsPredicting(true)
         setPredictError('')
         setAdvice('')
         try {
             const result = await apiPost('/api/ai/predict', { item_id: item.item_id })
-            setAdvice(result.advice)
+            const nextAdvice = typeof result?.advice === 'string' ? result.advice.trim() : ''
+            if (!nextAdvice) {
+                setPredictError('AIからの応答を正しく読み取れませんでした。もう一度お試しください。')
+            } else {
+                setAdvice(nextAdvice)
+            }
         } catch (err) {
             setPredictError(err.message)
         } finally {
@@ -73,9 +88,9 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
                 <button
                     type="button"
                     className="btn btn-secondary"
-                    disabled={isBusy || isOutOfStock}
+                    disabled={isBusy || isPredicting || isOutOfStock}
                     title={isOutOfStock ? '残量が0のため使用できません' : undefined}
-                    onClick={() => onConsume(item.item_id)}
+                    onClick={handleConsumeClick}
                 >
                     ➖ 1つ使う
                 </button>
@@ -144,7 +159,7 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
                     type="button"
                     className="btn btn-secondary"
                     onClick={handlePredict}
-                    disabled={isPredicting}
+                    disabled={isPredicting || isBusy}
                 >
                     {isPredicting ? '予測中...' : '購入時期をAIに予測してもらう'}
                 </button>
@@ -157,13 +172,13 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
             </div>
 
             <div className="panel-actions">
-                <button type="button" className="btn btn-secondary" onClick={onEdit}>
+                <button type="button" className="btn btn-secondary" onClick={onEdit} disabled={isPredicting}>
                     情報を編集
                 </button>
                 <button
                     type="button"
                     className="btn btn-secondary btn-alert"
-                    disabled={isBusy}
+                    disabled={isBusy || isPredicting}
                     onClick={() => onDelete(item.item_id)}
                 >
                     削除

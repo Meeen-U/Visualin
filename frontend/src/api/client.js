@@ -134,7 +134,11 @@ function extractErrorMessage(data, status) {
     }
   }
 
-  return `APIエラーが発生しました（${status}）`
+  if (status in { 502: 1, 503: 1, 504: 1 }) {
+    return 'サーバーが一時的に応答できませんでした。しばらくしてから再度お試しください。'
+  }
+
+  return `通信エラーが発生しました（ステータス: ${status}）`
 }
 
 /**
@@ -156,10 +160,17 @@ async function apiFetch(path, options = {}) {
     headers['Authorization'] = `Bearer ${token}`
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-  })
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      headers,
+    })
+  } catch {
+    throw new Error(
+      'サーバーに接続できませんでした。通信環境をご確認のうえ、しばらくしてから再度お試しください。'
+    )
+  }
 
   // レスポンスをJSONとして読み取る（エラー時もdetailメッセージを読みたいので先に読む）
   const data = await response.json().catch(() => null)
@@ -169,7 +180,16 @@ async function apiFetch(path, options = {}) {
       handleUnauthorized()
     }
     const message = extractErrorMessage(data, response.status)
-    throw new Error(message)
+    const error = new Error(message)
+    error.status = response.status
+    const retryAfterRaw = response.headers.get('Retry-After')
+    if (retryAfterRaw !== null) {
+      const retrySeconds = Number.parseInt(retryAfterRaw, 10)
+      if (!Number.isNaN(retrySeconds) && retrySeconds > 0) {
+        error.retryAfter = retrySeconds
+      }
+    }
+    throw error
   }
 
   return data
