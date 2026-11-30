@@ -22,6 +22,8 @@ from app.schemas.task import (
     TaskHistoryResponse,
     TaskHistoryListResponse,
     TaskCompleteResponse,
+    TaskCompleteUndoRequest,
+    TaskCompleteUndoResponse,
 )
 
 TaskIdPath = Annotated[int, Path(ge=1, le=ENTITY_ID_MAX, description="対象タスクのID")]
@@ -208,6 +210,9 @@ def complete_task(
     """
     task = _get_owned_task(task_id, current_user, db)
 
+    previous_is_completed = bool(task.is_completed)
+    previous_next_due_date = task.next_due_date
+
     now = utc_now()
 
     history = TaskHistory(task_id=task.id, status="completed", executed_at=now)
@@ -218,9 +223,58 @@ def complete_task(
 
     db.commit()
     db.refresh(task)
+    db.refresh(history)
 
     return TaskCompleteResponse(
         message="タスクを完了として記録しました",
+        task=_to_task_response(task),
+        history_id=history.id,
+        previous_is_completed=previous_is_completed,
+        previous_next_due_date=previous_next_due_date,
+    )
+
+
+@router.post("/{task_id}/complete/undo", response_model=TaskCompleteUndoResponse)
+def undo_complete_task(
+    task_id: TaskIdPath,
+    body: TaskCompleteUndoRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """直前のタスク完了操作を取り消し、完了状態・次回予定日・履歴を元に戻す"""
+    task = _get_owned_task(task_id, current_user, db)
+
+    history = (
+        db.query(TaskHistory)
+        .filter(TaskHistory.task_id == task.id, TaskHistory.id == body.history_id)
+        .first()
+    )
+    if history is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="取り消す対象の履歴が見つかりません",
+        )
+
+    latest_history = (
+        db.query(TaskHistory)
+        .filter(TaskHistory.task_id == task.id)
+        .order_by(TaskHistory.executed_at.desc(), TaskHistory.id.desc())
+        .first()
+    )
+    if latest_history is None or latest_history.id != history.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="直前の操作ではないため取り消せません",
+        )
+
+    db.delete(history)
+    task.is_completed = body.previous_is_completed
+    task.next_due_date = body.previous_next_due_date
+    db.commit()
+    db.refresh(task)
+
+    return TaskCompleteUndoResponse(
+        message="完了を取り消しました",
         task=_to_task_response(task),
     )
 

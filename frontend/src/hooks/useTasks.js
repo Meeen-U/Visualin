@@ -144,9 +144,34 @@ function useTasks({ showToast, showConfirm }) {
         addPendingTaskId(taskId)
         try {
             const data = await apiPost(`/api/tasks/${taskId}/complete`)
-            showToast('タスクを完了として記録しました')
             onDone?.(data.task)
             await loadTasks()
+            if (data.history_id) {
+                showToast('タスクを完了として記録しました', {
+                    duration: 5000,
+                    actionLabel: '元に戻す',
+                    onAction: async () => {
+                        if (pendingTaskIdsRef.current.has(taskId)) return
+                        addPendingTaskId(taskId)
+                        try {
+                            const undoData = await apiPost(`/api/tasks/${taskId}/complete/undo`, {
+                                history_id: data.history_id,
+                                previous_is_completed: data.previous_is_completed,
+                                previous_next_due_date: data.previous_next_due_date,
+                            })
+                            onDone?.(undoData.task)
+                            await loadTasks()
+                            showToast('完了を取り消しました')
+                        } catch (err) {
+                            showToast(err.message)
+                        } finally {
+                            removePendingTaskId(taskId)
+                        }
+                    },
+                })
+            } else {
+                showToast('タスクを完了として記録しました')
+            }
         } catch (err) {
             showToast(err.message)
         } finally {

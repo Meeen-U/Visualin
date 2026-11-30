@@ -136,14 +136,37 @@ function useItems({ showToast, showConfirm }) {
         }
     }
 
+    async function undoItemHistory(itemId, historyId, onDone) {
+        if (pendingItemIdsRef.current.has(itemId)) return
+        addPendingItemId(itemId)
+        try {
+            const undoData = await apiPost(`/api/items/${itemId}/histories/${historyId}/undo`)
+            onDone?.(undoData.item)
+            await loadItems()
+            showToast('操作を取り消しました')
+        } catch (err) {
+            showToast(err.message)
+        } finally {
+            removePendingItemId(itemId)
+        }
+    }
+
     async function handleConsumeItem(itemId, onDone) {
         if (pendingItemIdsRef.current.has(itemId)) return
         addPendingItemId(itemId)
         try {
             const data = await apiPost(`/api/items/${itemId}/consume?quantity=1`)
-            showToast('残量を1減らしました')
             onDone?.(data.item)
             await loadItems()
+            if (data.history_id) {
+                showToast('残量を1減らしました', {
+                    duration: 5000,
+                    actionLabel: '元に戻す',
+                    onAction: () => undoItemHistory(itemId, data.history_id, onDone),
+                })
+            } else {
+                showToast('残量を1減らしました')
+            }
         } catch (err) {
             showToast(err.message)
         } finally {
@@ -161,9 +184,17 @@ function useItems({ showToast, showConfirm }) {
         addPendingItemId(itemId)
         try {
             const data = await apiPost(`/api/items/${itemId}/restock?restock_quantity=${quantity}`)
-            showToast(`残量を${quantity}補充しました`)
             onDone?.(data.item)
             await loadItems()
+            if (data.history_id) {
+                showToast(`残量を${quantity}補充しました`, {
+                    duration: 5000,
+                    actionLabel: '元に戻す',
+                    onAction: () => undoItemHistory(itemId, data.history_id, onDone),
+                })
+            } else {
+                showToast(`残量を${quantity}補充しました`)
+            }
             return true
         } catch (err) {
             showToast(err.message)

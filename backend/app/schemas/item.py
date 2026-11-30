@@ -101,9 +101,19 @@ class ItemStockUpdateResponse(BaseModel):
     """残量を減らす操作のレスポンス"""
     message: str
     item: ItemResponse
+    history_id: int
+    previous_stock: int
 
 
 class ItemRestockResponse(BaseModel):
     """購入完了操作のレスポンス"""
+    message: str
+    item: ItemResponse
+    history_id: int
+    previous_stock: int
+
+
+class ItemUndoResponse(BaseModel):
+    """消耗品操作取り消し時のレスポンス"""
     message: str
     item: ItemResponse
