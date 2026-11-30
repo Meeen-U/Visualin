@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { apiPost } from '../api/client'
 
+export const AI_TASK_NAME_MAX_LENGTH = 100
+
 const LIVING_ENV_STORAGE_KEY = 'visualin_living_environment'
 const LIVING_ENV_OPTIONS = ['一人暮らし', 'ファミリー世帯', 'ペットあり']
 
@@ -24,11 +26,22 @@ function getInitialLivingEnvironment() {
     return LIVING_ENV_OPTIONS[0]
 }
 
+function sanitizeSingleLineInput(raw) {
+    return Array.from(String(raw || ''))
+        .map((ch) => {
+            const code = ch.charCodeAt(0)
+            return code < 32 || code === 127 ? ' ' : ch
+        })
+        .join('')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
+
 // AIチャットのカスタムフック
 
 function useAiChat({ onRegisterTask }) {
     const [chatMessages, setChatMessages] = useState([
-        { id: 0, role: 'ai', text: 'アシスタントAIです。'},
+        { id: 0, role: 'ai', text: 'アシスタントAIです。' },
     ])
     const [chatInput, setChatInput] = useState('')
     const [isAiLoading, setIsAiLoading] = useState(false)
@@ -51,18 +64,34 @@ function useAiChat({ onRegisterTask }) {
     }
 
     async function handleSendChat() {
-        const text = chatInput.trim()
+        const text = sanitizeSingleLineInput(chatInput)
         if (!text || isAiLoading) return
 
+        if (text.length > AI_TASK_NAME_MAX_LENGTH) {
+            addChatMessage(
+                'ai',
+                `相談する家事の内容は${AI_TASK_NAME_MAX_LENGTH}文字以内で入力してください。`
+            )
+            return
+        }
+
+        const rawBeforeSend = chatInput
         addChatMessage('user', text)
         setChatInput('')
         setIsAiLoading(true)
 
         try {
             const result = await apiPost('/api/ai/breakdown', { task_name: text })
-            addChatMessage('ai', `「${text}」の細分化`, result.subtasks)
+            const subtasks = Array.isArray(result?.subtasks) ? result.subtasks : []
+            if (subtasks.length === 0) {
+                addChatMessage('ai', '候補を作成できませんでした。別の表現でもう一度お試しください。')
+            } else {
+                addChatMessage('ai', `「${text}」の細分化`, subtasks)
+            }
         } catch (err) {
-            addChatMessage('ai', `すみません。うまく処理できませんでした(${err.message})`)
+            // 再送しやすいよう入力欄が空のままなら元の入力内容を戻す
+            setChatInput((prev) => (prev ? prev : rawBeforeSend))
+            addChatMessage('ai', `すみません、うまく処理できませんでした。\n${err.message}`)
         } finally {
             setIsAiLoading(false)
         }
@@ -79,14 +108,19 @@ function useAiChat({ onRegisterTask }) {
                 season,
                 living_environment: livingEnvironment,
             })
-            const subtasks = result.proposed_tasks.map((t) => ({
+            const rawTasks = Array.isArray(result?.proposed_tasks) ? result.proposed_tasks : []
+            const subtasks = rawTasks.map((t) => ({
                 title: t.title,
                 frequency_days: t.frequency_days,
                 description: t.description,
             }))
-            addChatMessage('ai', `この季節・住環境ですと、こんな家事がおすすめです`, subtasks)
+            if (subtasks.length === 0) {
+                addChatMessage('ai', '候補を作成できませんでした。しばらくしてから再度お試しください。')
+            } else {
+                addChatMessage('ai', 'この季節・住環境ですと、こんな家事がおすすめです', subtasks)
+            }
         } catch (err) {
-            addChatMessage('ai', `すみません、うまく処理できませんでした(${err.message})`)
+            addChatMessage('ai', `すみません、うまく処理できませんでした。\n${err.message}`)
         } finally {
             setIsAiLoading(false)
         }
@@ -109,7 +143,7 @@ function useAiChat({ onRegisterTask }) {
     }
 
     function clearChat() {
-        setChatMessages([{ id: 0, role: 'ai', text: '新しいチャットを開始しました。'}])
+        setChatMessages([{ id: 0, role: 'ai', text: '新しいチャットを開始しました。' }])
         chatMessageIdRef.current = 1
     }
 
