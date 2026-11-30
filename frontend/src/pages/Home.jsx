@@ -28,6 +28,7 @@ function Home() {
   const [selectedTask, setSelectedTask] = useState(null)
   const [selectedItem, setSelectedItem] = useState(null)
   const [taskInitialValues, setTaskInitialValues] = useState(null)
+  const [activeTab, setActiveTab] = useState('tasks')
 
   const taskState = useTasks({ showToast, showConfirm })
   const itemState = useItems({ showToast, showConfirm })
@@ -100,6 +101,12 @@ function Home() {
     setSelectedItem((prev) => (prev?.item_id === updatedItem.item_id ? updatedItem : prev))
   }
 
+  const mobileTabs = [
+    { id: 'tasks', label: 'タスク' },
+    { id: 'items', label: '消耗品', badgeCount: itemState.alertCount },
+    { id: 'chat', label: 'AIに相談' },
+  ]
+
   return (
     <div className="container">
       <header>
@@ -121,7 +128,27 @@ function Home() {
         ) : errorMessage ? (
           <div className="empty-state text-alert">{errorMessage}</div>
         ) : (
-          <div className="dashboard-grid">
+          <>
+            <nav className="mobile-tab-bar" role="tablist" aria-label="表示切り替え">
+              {mobileTabs.map((tab) => {
+                const isActive = activeTab === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    className={`mobile-tab-btn${isActive ? ' is-active' : ''}`}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    <span>{tab.label}</span>
+                    {tab.badgeCount > 0 && <span className="badge">{tab.badgeCount}</span>}
+                  </button>
+                )
+              })}
+            </nav>
+
+            <div className="dashboard-grid" data-active-tab={activeTab}>
             <TaskColumn
               tasks={taskState.tasks}
               taskCategoryOptions={taskState.taskCategoryOptions}
@@ -178,7 +205,8 @@ function Home() {
               onLivingEnvironmentChange={aiChat.setLivingEnvironment}
               onProposeTasks={aiChat.handleProposeTasks}
             />
-          </div>
+            </div>
+          </>
         )}
       </div>
 

@@ -91,6 +91,10 @@ header a:hover { border-color: var(--ink); color: var(--ink); }
    ノート3冊: 本体はまっすぐ置く（傾けない）
    傾けるのは付箋だけにするのが使いやすさのコツ
    ========================================= */
+.mobile-tab-bar {
+    display: none;
+}
+
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -99,7 +103,48 @@ header a:hover { border-color: var(--ink); color: var(--ink); }
 }
 @media (max-width: 1024px) { .dashboard-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 720px) {
+    .mobile-tab-bar {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        margin-bottom: 20px;
+    }
+    .mobile-tab-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        min-height: var(--tap);
+        min-width: 0;
+        padding: 6px 8px;
+        background: rgba(253, 251, 245, 0.72);
+        color: var(--ink-soft);
+        border: 1.5px solid var(--border);
+        border-radius: var(--radius);
+        font-family: inherit;
+        font-size: .9rem;
+        font-weight: 700;
+        line-height: 1.2;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+    .mobile-tab-btn.is-active,
+    .mobile-tab-btn[aria-selected="true"] {
+        background: var(--paper);
+        color: var(--ink);
+        border-color: var(--ink);
+        box-shadow: 0 2px 6px rgba(43, 34, 26, 0.12);
+    }
+    .mobile-tab-btn .badge {
+        margin-left: 0;
+        flex-shrink: 0;
+    }
     .dashboard-grid { grid-template-columns: 1fr; gap: 32px; }
+    .dashboard-grid[data-active-tab="tasks"] > .dashboard-col:not(:nth-child(1)),
+    .dashboard-grid[data-active-tab="items"] > .dashboard-col:not(:nth-child(2)),
+    .dashboard-grid[data-active-tab="chat"] > .dashboard-col:not(:nth-child(3)) {
+        display: none;
+    }
     .content { padding: 24px 12px 16px; }
 }
 
@@ -472,6 +517,11 @@ textarea.input-error:focus {
 .text-alert { color: var(--danger); font-weight: 700; }
 
 /* フローティングパネル: 別紙のメモ */
+.panel-overlay {
+    position: fixed;
+    inset: 0;
+    background: transparent;
+}
 .floating-panel {
     display: none; position: fixed;
     background: var(--paper);
@@ -480,6 +530,27 @@ textarea.input-error:focus {
     box-shadow: 0 16px 48px rgba(43,34,26,.22);
     border: 2px solid var(--ink); z-index: 1000; overflow: hidden;
     animation: popIn .15s ease-out;
+}
+@media (max-width: 720px) {
+    .panel-overlay {
+        background: rgba(43,34,26,.4);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+    }
+    .floating-panel {
+        position: relative;
+        width: min(420px, 100%);
+        max-height: calc(100vh - 32px);
+    }
+    .panel-header,
+    .panel-header:active {
+        cursor: default;
+    }
+    .panel-content {
+        max-height: calc(100vh - 112px);
+    }
 }
 .panel-header {
     background: #EFE9DC; padding: 10px 12px 10px 16px; cursor: grab; font-weight: 700;
