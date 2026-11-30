@@ -91,6 +91,12 @@ class ItemHistoryResponse(BaseModel):
     executed_at: datetime
 
 
+class ItemHistoryListResponse(BaseModel):
+    """消耗品の操作履歴一覧のレスポンス"""
+    histories: list[ItemHistoryResponse]
+    total: int
+
+
 class ItemStockUpdateResponse(BaseModel):
     """残量を減らす操作のレスポンス"""
     message: str

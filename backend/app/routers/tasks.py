@@ -8,7 +8,7 @@ from app.models.user import User
 from app.models.task import Task, TaskHistory
 from app.pagination import paginate, paging_query
 from app.security import get_current_user
-from app.time_utils import jst_today, utc_now
+from app.time_utils import jst_today, to_jst, utc_now
 from app.schemas.validators import CATEGORY_MAX_LENGTH, ENTITY_ID_MAX, OptionalIsoDate
 from app.schemas.task import (
     TASK_FREQUENCY_MAX,
@@ -19,6 +19,8 @@ from app.schemas.task import (
     TaskCreateResponse,
     TaskUpdateResponse,
     TaskDeleteResponse,
+    TaskHistoryResponse,
+    TaskHistoryListResponse,
     TaskCompleteResponse,
 )
 
@@ -220,4 +222,37 @@ def complete_task(
     return TaskCompleteResponse(
         message="タスクを完了として記録しました",
         task=_to_task_response(task),
+    )
+
+
+def _to_task_history_response(history: TaskHistory) -> TaskHistoryResponse:
+    """DBのTaskHistoryモデルをJST付きレスポンススキーマに変換する"""
+    return TaskHistoryResponse(
+        id=history.id,
+        status=history.status,
+        executed_at=to_jst(history.executed_at),
+    )
+
+
+@router.get("/{task_id}/histories", response_model=TaskHistoryListResponse)
+def get_task_histories(
+    task_id: TaskIdPath,
+    limit: int = Query(10, ge=1, le=50, description="取得する直近履歴の最大件数"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """指定タスクの完了履歴を新しい順に取得する"""
+    task = _get_owned_task(task_id, current_user, db)
+
+    base_query = db.query(TaskHistory).filter(TaskHistory.task_id == task.id)
+    total = base_query.count()
+    histories = (
+        base_query.order_by(TaskHistory.executed_at.desc(), TaskHistory.id.desc())
+        .limit(limit)
+        .all()
+    )
+
+    return TaskHistoryListResponse(
+        histories=[_to_task_history_response(h) for h in histories],
+        total=total,
     )
