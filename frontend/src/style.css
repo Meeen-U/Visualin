@@ -901,6 +901,11 @@ textarea.input-error:focus {
     opacity: 0; transform: translateY(12px);
     animation: showToast .25s forwards, hideToast .25s forwards var(--toast-hide-delay, 2.5s);
 }
+.toast-msg.is-running {
+    opacity: 1;
+    transform: none;
+    animation: none;
+}
 .toast-text {
     min-width: 0;
 }

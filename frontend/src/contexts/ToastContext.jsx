@@ -81,7 +81,7 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className="toast-msg"
+            className={`toast-msg${t.isRunning ? ' is-running' : ''}`}
             style={{ '--toast-hide-delay': `${Math.max(0, t.duration - 300)}ms` }}
           >
             <span className="toast-text">{t.message}</span>
