@@ -5,6 +5,7 @@ from app.database import get_db
 from app.models.user import User
 from app.models.item import Item, ItemHistory
 from app.security import get_current_user
+from app.time_utils import to_jst
 from app.gemini_client import ask_gemini_json
 from app.schemas.ai import (
     BreakdownRequest,
@@ -110,7 +111,8 @@ def predict_purchase_timing(
         )
 
     history_text = "\n".join(
-        f"- {h.executed_at}: {h.action_type} ({h.quantity_changed:+d})" for h in histories
+        f"- {to_jst(h.executed_at).strftime('%Y-%m-%d %H:%M') if h.executed_at else '日時不明'}: {h.action_type} ({h.quantity_changed:+d})"
+        for h in histories
     )
 
     prompt = f"""

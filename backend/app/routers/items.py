@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
@@ -8,6 +7,7 @@ from app.models.user import User
 from app.models.item import Item, ItemHistory
 from app.pagination import paginate, paging_query
 from app.security import get_current_user
+from app.time_utils import utc_now
 from app.schemas.validators import CATEGORY_MAX_LENGTH, ENTITY_ID_MAX
 from app.schemas.item import (
     ITEM_QUANTITY_MAX,
@@ -199,7 +199,7 @@ def consume_item(
         item_id=item.id,
         action_type="consume",
         quantity_changed=-quantity,
-        executed_at=datetime.now(),
+        executed_at=utc_now(),
     )
     db.add(history)
     db.commit()
@@ -240,7 +240,7 @@ def restock_item(
         item_id=item.id,
         action_type="restock",
         quantity_changed=restock_quantity,
-        executed_at=datetime.now(),
+        executed_at=utc_now(),
     )
     db.add(history)
     db.commit()
