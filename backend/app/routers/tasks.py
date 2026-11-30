@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, date
+from datetime import timedelta
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
@@ -8,6 +8,7 @@ from app.models.user import User
 from app.models.task import Task, TaskHistory
 from app.pagination import paginate, paging_query
 from app.security import get_current_user
+from app.time_utils import jst_today, utc_now
 from app.schemas.validators import CATEGORY_MAX_LENGTH, ENTITY_ID_MAX, OptionalIsoDate
 from app.schemas.task import (
     TASK_FREQUENCY_MAX,
@@ -76,13 +77,14 @@ def get_tasks(
         category_stripped = category.strip()
         if category_stripped:
             query = query.filter(Task.category == category_stripped)
+    today = jst_today()
     if overdue_only:
         query = query.filter(
             Task.next_due_date.isnot(None),
-            Task.next_due_date < date.today(),
+            Task.next_due_date < today,
         )
     if due_within_days is not None:
-        deadline = date.today() + timedelta(days=due_within_days)
+        deadline = today + timedelta(days=due_within_days)
         query = query.filter(
             Task.next_due_date.isnot(None),
             Task.next_due_date <= deadline,
@@ -95,7 +97,7 @@ def get_tasks(
     if is_completed is not None:
         query = query.filter(Task.is_completed == is_completed)
 
-    query = query.order_by(Task.next_due_date.asc(), Task.id.asc())
+    query = query.order_by(Task.next_due_date.asc().nulls_last(), Task.id.asc())
     tasks, total = paginate(query, page, page_size)
 
     categories = [
@@ -204,13 +206,13 @@ def complete_task(
     """
     task = _get_owned_task(task_id, current_user, db)
 
-    now = datetime.now()
+    now = utc_now()
 
     history = TaskHistory(task_id=task.id, status="completed", executed_at=now)
     db.add(history)
 
     task.is_completed = True
-    task.next_due_date = (now + timedelta(days=task.frequency_days)).date()
+    task.next_due_date = jst_today(now) + timedelta(days=task.frequency_days)
 
     db.commit()
     db.refresh(task)
