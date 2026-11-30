@@ -275,12 +275,12 @@ def get_item_histories(
     item = _get_owned_item(item_id, current_user, db)
 
     base_query = db.query(ItemHistory).filter(ItemHistory.item_id == item.id)
-    total = base_query.count()
     histories = (
         base_query.order_by(ItemHistory.executed_at.desc(), ItemHistory.id.desc())
         .limit(limit)
         .all()
     )
+    total = len(histories) if len(histories) < limit else base_query.count()
 
     return ItemHistoryListResponse(
         histories=[_to_item_history_response(h) for h in histories],

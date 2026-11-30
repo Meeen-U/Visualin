@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
-import { apiGet, apiPost } from '../../api/client'
+import { apiPost } from '../../api/client'
+import useEntityHistories from '../../hooks/useEntityHistories'
 import { formatHistoryDateTime } from '../../utils/dateFormat'
 import {
     ITEM_RESTOCK_QUANTITY_MIN,
@@ -34,51 +35,15 @@ function ItemDetailContent({ item, onEdit, onDelete, onConsume, onRestock, isBus
     const [isPredicting, setIsPredicting] = useState(false)
     const [predictError, setPredictError] = useState('')
 
-    const requestKey = `${item.item_id}:${item.current_stock}`
-    const [historyState, setHistoryState] = useState({
-        key: '',
-        histories: [],
-        total: 0,
-        error: '',
-    })
-
-    useEffect(() => {
-        let cancelled = false
-
-        async function loadHistories() {
-            try {
-                const data = await apiGet(`/api/items/${item.item_id}/histories?limit=${HISTORY_LIMIT}`)
-                if (cancelled) return
-                const list = Array.isArray(data?.histories) ? data.histories : []
-                const total = typeof data?.total === 'number' ? data.total : list.length
-                setHistoryState({
-                    key: requestKey,
-                    histories: list,
-                    total,
-                    error: '',
-                })
-            } catch (err) {
-                if (cancelled) return
-                setHistoryState({
-                    key: requestKey,
-                    histories: [],
-                    total: 0,
-                    error: err?.message || '履歴の取得に失敗しました',
-                })
-            }
-        }
-
-        loadHistories()
-
-        return () => {
-            cancelled = true
-        }
-    }, [item.item_id, requestKey])
-
-    const isHistoryLoading = historyState.key !== requestKey
-    const histories = isHistoryLoading ? [] : historyState.histories
-    const historyTotal = isHistoryLoading ? 0 : historyState.total
-    const historyError = isHistoryLoading ? '' : historyState.error
+    const {
+        histories,
+        total: historyTotal,
+        error: historyError,
+        isLoading: isHistoryLoading,
+    } = useEntityHistories(
+        `/api/items/${item.item_id}/histories?limit=${HISTORY_LIMIT}`,
+        String(item.current_stock),
+    )
 
     const isInsufficientHistory =
         !isHistoryLoading && !historyError && historyTotal < AI_PREDICT_MIN_HISTORY

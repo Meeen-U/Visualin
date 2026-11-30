@@ -1,56 +1,17 @@
-import { useEffect, useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
-import { apiGet } from '../../api/client'
+import useEntityHistories from '../../hooks/useEntityHistories'
 import { formatHistoryDateTime } from '../../utils/dateFormat'
 
 const HISTORY_LIMIT = 10
 
 function TaskDetailContent({ task, onEdit, onDelete, isBusy = false }) {
-    const requestKey = `${task.task_id}:${task.next_due_date ?? ''}:${String(task.is_completed ?? '')}`
-    const [historyState, setHistoryState] = useState({
-        key: '',
-        histories: [],
-        total: 0,
-        error: '',
-    })
-
-    useEffect(() => {
-        let cancelled = false
-
-        async function loadHistories() {
-            try {
-                const data = await apiGet(`/api/tasks/${task.task_id}/histories?limit=${HISTORY_LIMIT}`)
-                if (cancelled) return
-                const list = Array.isArray(data?.histories) ? data.histories : []
-                const total = typeof data?.total === 'number' ? data.total : list.length
-                setHistoryState({
-                    key: requestKey,
-                    histories: list,
-                    total,
-                    error: '',
-                })
-            } catch (err) {
-                if (cancelled) return
-                setHistoryState({
-                    key: requestKey,
-                    histories: [],
-                    total: 0,
-                    error: err?.message || '履歴の取得に失敗しました',
-                })
-            }
-        }
-
-        loadHistories()
-
-        return () => {
-            cancelled = true
-        }
-    }, [task.task_id, requestKey])
-
-    const isHistoryLoading = historyState.key !== requestKey
-    const histories = isHistoryLoading ? [] : historyState.histories
-    const historyTotal = isHistoryLoading ? 0 : historyState.total
-    const historyError = isHistoryLoading ? '' : historyState.error
+    const refreshKey = `${task.next_due_date ?? ''}:${String(task.is_completed ?? '')}`
+    const {
+        histories,
+        total: historyTotal,
+        error: historyError,
+        isLoading: isHistoryLoading,
+    } = useEntityHistories(`/api/tasks/${task.task_id}/histories?limit=${HISTORY_LIMIT}`, refreshKey)
 
     const lastCompletedLabel = isHistoryLoading
         ? '読み込み中...'

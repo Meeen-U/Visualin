@@ -245,12 +245,12 @@ def get_task_histories(
     task = _get_owned_task(task_id, current_user, db)
 
     base_query = db.query(TaskHistory).filter(TaskHistory.task_id == task.id)
-    total = base_query.count()
     histories = (
         base_query.order_by(TaskHistory.executed_at.desc(), TaskHistory.id.desc())
         .limit(limit)
         .all()
     )
+    total = len(histories) if len(histories) < limit else base_query.count()
 
     return TaskHistoryListResponse(
         histories=[_to_task_history_response(h) for h in histories],
