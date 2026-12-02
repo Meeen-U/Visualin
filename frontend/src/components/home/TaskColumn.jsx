@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import ListPager from './ListPager'
 
 function getTodayDateString() {
@@ -15,6 +16,8 @@ function TaskColumn({
     onCategoryFilterChange,
     dueFilter,
     onDueFilterChange,
+    searchQuery = '',
+    onSearchQueryChange,
     page,
     pageSize,
     total,
@@ -24,7 +27,30 @@ function TaskColumn({
     onOpenRegister,
     pendingTaskIds = new Set(),
 }) {
-    const hasFilter = Boolean(categoryFilter || dueFilter)
+    const [inputValue, setInputValue] = useState(searchQuery)
+    const lastSubmittedRef = useRef(searchQuery)
+    const onSearchQueryChangeRef = useRef(onSearchQueryChange)
+
+    useEffect(() => {
+        onSearchQueryChangeRef.current = onSearchQueryChange
+    }, [onSearchQueryChange])
+
+    useEffect(() => {
+        if (inputValue === lastSubmittedRef.current) return undefined
+        const timerId = setTimeout(() => {
+            lastSubmittedRef.current = inputValue
+            onSearchQueryChangeRef.current?.(inputValue)
+        }, 300)
+        return () => clearTimeout(timerId)
+    }, [inputValue])
+
+    function handleClearSearch() {
+        lastSubmittedRef.current = ''
+        setInputValue('')
+        onSearchQueryChange?.('')
+    }
+
+    const hasFilter = Boolean(categoryFilter || dueFilter || searchQuery)
     const todayStr = getTodayDateString()
 
     return (
@@ -34,6 +60,26 @@ function TaskColumn({
                     <span className="title-task">今日の家事タスク</span>
                 </h2>
                 <div className="filter-bar">
+                    <div className="search-box">
+                        <input
+                            type="text"
+                            className="search-input"
+                            aria-label="タスク名・メモで検索"
+                            placeholder="タスク名・メモで検索..."
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                        />
+                        {inputValue ? (
+                            <button
+                                type="button"
+                                className="search-clear-btn"
+                                aria-label="検索キーワードをクリア"
+                                onClick={handleClearSearch}
+                            >
+                                ×
+                            </button>
+                        ) : null}
+                    </div>
                     <select
                         aria-label="カテゴリで絞り込み"
                         className="filter-select"

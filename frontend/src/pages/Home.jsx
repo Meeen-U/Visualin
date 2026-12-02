@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { apiPost, clearToken } from '../api/client'
+import { apiPost, clearToken, getUserName } from '../api/client'
 import { useToast } from '../contexts/useToast'
 import { useConfirm } from '../contexts/useConfirm'
 import useTasks from '../hooks/useTasks'
@@ -62,6 +62,9 @@ function Home() {
   }, [])
 
   async function handleLogout() {
+    const confirmed = await showConfirm('ログアウトしますか？')
+    if (!confirmed) return
+
     try {
       await apiPost('/api/auth/logout')
     } catch {
@@ -101,6 +104,8 @@ function Home() {
     setSelectedItem((prev) => (prev?.item_id === updatedItem.item_id ? updatedItem : prev))
   }
 
+  const userName = getUserName()
+
   const todayLabel = new Intl.DateTimeFormat('ja-JP', {
     year: 'numeric',
     month: 'long',
@@ -122,15 +127,18 @@ function Home() {
             <span className="header-title">家事可視化アプリ びじゅありん</span>
             <span className="header-date">{todayLabel}</span>
           </div>
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault()
-              handleLogout()
-            }}
-          >
-            ログアウト
-          </a>
+          <div className="header-actions">
+            {userName ? <span className="header-user">{userName} さん</span> : null}
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault()
+                handleLogout()
+              }}
+            >
+              ログアウト
+            </a>
+          </div>
         </header>
 
         {!isLoading && !errorMessage && (
@@ -169,6 +177,8 @@ function Home() {
               onCategoryFilterChange={taskState.handleCategoryFilterChange}
               dueFilter={taskState.dueFilter}
               onDueFilterChange={taskState.handleDueFilterChange}
+              searchQuery={taskState.searchQuery}
+              onSearchQueryChange={taskState.handleSearchQueryChange}
               page={taskState.page}
               pageSize={taskState.pageSize}
               total={taskState.total}
@@ -186,6 +196,8 @@ function Home() {
               onCategoryFilterChange={itemState.handleCategoryFilterChange}
               alertOnly={itemState.alertOnly}
               onAlertOnlyChange={itemState.handleAlertOnlyChange}
+              searchQuery={itemState.searchQuery}
+              onSearchQueryChange={itemState.handleSearchQueryChange}
               alertCount={itemState.alertCount}
               page={itemState.page}
               pageSize={itemState.pageSize}
@@ -207,6 +219,7 @@ function Home() {
               onChatKeyDown={aiChat.handleChatKeyDown}
               isAiLoading={aiChat.isAiLoading}
               chatAreaRef={aiChat.chatAreaRef}
+              chatInputRef={aiChat.chatInputRef}
               onSendChat={aiChat.handleSendChat}
               onClearChat={aiChat.clearChat}
               onRegisterSubtask={aiChat.openTaskRegisterFromSubtask}
@@ -237,6 +250,15 @@ function Home() {
         task={selectedTask}
         onEdit={() => setOpenPanel('taskEdit')}
         onDelete={(taskId) => taskState.handleDeleteTask(taskId, closePanel)}
+        onComplete={async (taskId) => {
+          const ok = await taskState.handleCompleteTask(taskId, syncSelectedTask)
+          if (ok) closePanel()
+        }}
+        onBreakdown={(taskTitle) => {
+          closePanel()
+          setActiveTab('chat')
+          aiChat.prefillChatInput(taskTitle)
+        }}
         isBusy={Boolean(selectedTask && taskState.pendingTaskIds.has(selectedTask.task_id))}
       />
 

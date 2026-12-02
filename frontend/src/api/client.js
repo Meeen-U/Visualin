@@ -8,6 +8,7 @@ const API_BASE_URL = (
  * まずは localStorage を使う（保存し忘れ対策として最もシンプルな方法）
  */
 const TOKEN_KEY = 'visualin_access_token'
+const USER_NAME_KEY = 'visualin_user_name'
 const AUTH_NOTICE_KEY = 'visualin_auth_notice'
 let isRedirectingToLogin = false
 
@@ -19,8 +20,33 @@ export function getToken() {
   return localStorage.getItem(TOKEN_KEY)
 }
 
+export function saveUserName(name) {
+  try {
+    if (typeof name === 'string' && name.trim()) {
+      localStorage.setItem(USER_NAME_KEY, name.trim())
+    } else {
+      localStorage.removeItem(USER_NAME_KEY)
+    }
+  } catch {
+    // localStorage が利用できない環境では無視する
+  }
+}
+
+export function getUserName() {
+  try {
+    return localStorage.getItem(USER_NAME_KEY) || ''
+  } catch {
+    return ''
+  }
+}
+
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
+  try {
+    localStorage.removeItem(USER_NAME_KEY)
+  } catch {
+    // localStorage が利用できない環境では無視する
+  }
 }
 
 /**

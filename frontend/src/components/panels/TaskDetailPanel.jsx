@@ -4,7 +4,7 @@ import { formatHistoryDateTime } from '../../utils/dateFormat'
 
 const HISTORY_LIMIT = 10
 
-function TaskDetailContent({ task, onEdit, onDelete, isBusy = false }) {
+function TaskDetailContent({ task, onEdit, onDelete, onComplete, onBreakdown, isBusy = false }) {
     const refreshKey = `${task.next_due_date ?? ''}:${String(task.is_completed ?? '')}`
     const {
         histories,
@@ -36,6 +36,25 @@ function TaskDetailContent({ task, onEdit, onDelete, isBusy = false }) {
             </p>
             {task.description ? <p className="panel-detail-desc">{task.description}</p> : null}
 
+            <div className="detail-primary-actions">
+                <button
+                    type="button"
+                    className="btn"
+                    disabled={isBusy}
+                    onClick={() => onComplete?.(task.task_id)}
+                >
+                    {isBusy ? '処理中...' : '完了にする'}
+                </button>
+                <button
+                    type="button"
+                    className="btn btn-secondary"
+                    disabled={isBusy}
+                    onClick={() => onBreakdown?.(task.title)}
+                >
+                    AI でサブタスクに細分化
+                </button>
+            </div>
+
             <section className="history-section" aria-label="最近の実行履歴">
                 <h4 className="history-title">
                     {!isHistoryLoading && !historyError
@@ -65,7 +84,7 @@ function TaskDetailContent({ task, onEdit, onDelete, isBusy = false }) {
             </section>
 
             <div className="panel-actions">
-                <button type="button" className="btn btn-secondary" onClick={onEdit}>
+                <button type="button" className="btn btn-secondary" disabled={isBusy} onClick={onEdit}>
                     情報を編集
                 </button>
                 <button
@@ -81,7 +100,16 @@ function TaskDetailContent({ task, onEdit, onDelete, isBusy = false }) {
     )
 }
 
-function TaskDetailPanel({ isOpen, onClose, task, onEdit, onDelete, isBusy = false }) {
+function TaskDetailPanel({
+    isOpen,
+    onClose,
+    task,
+    onEdit,
+    onDelete,
+    onComplete,
+    onBreakdown,
+    isBusy = false,
+}) {
     if (!task) return null
 
     return (
@@ -97,6 +125,8 @@ function TaskDetailPanel({ isOpen, onClose, task, onEdit, onDelete, isBusy = fal
                 task={task}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                onComplete={onComplete}
+                onBreakdown={onBreakdown}
                 isBusy={isBusy}
             />
         </FloatingPanel>

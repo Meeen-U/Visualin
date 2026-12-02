@@ -7,6 +7,7 @@ function useTasks({ showToast, showConfirm }) {
     const [tasks, setTasks] = useState([])
     const [categoryFilter, setCategoryFilter] = useState('')
     const [dueFilter, setDueFilter] = useState('')
+    const [searchQuery, setSearchQuery] = useState('')
     const [page, setPage] = useState(1)
     const [total, setTotal] = useState(0)
     const [taskCategoryOptions, setTaskCategoryOptions] = useState([])
@@ -15,6 +16,7 @@ function useTasks({ showToast, showConfirm }) {
 
     const isSubmittingRef = useRef(false)
     const pendingTaskIdsRef = useRef(new Set())
+    const loadSeqRef = useRef(0)
 
     function addPendingTaskId(taskId) {
         pendingTaskIdsRef.current.add(taskId)
@@ -30,6 +32,7 @@ function useTasks({ showToast, showConfirm }) {
         nextPage = page,
         nextCategory = categoryFilter,
         nextDueFilter = dueFilter,
+        nextSearchQuery = searchQuery,
     } = {}) {
         const params = new URLSearchParams({
             page: String(nextPage),
@@ -43,12 +46,23 @@ function useTasks({ showToast, showConfirm }) {
         } else if (nextDueFilter !== '') {
             params.set('due_within_days', nextDueFilter)
         }
+        const trimmedQuery = nextSearchQuery.trim()
+        if (trimmedQuery) {
+            params.set('q', trimmedQuery)
+        }
 
+        const seq = ++loadSeqRef.current
         const data = await apiGet(`/api/tasks?${params.toString()}`)
+        if (seq !== loadSeqRef.current) return
 
         if (data.tasks.length === 0 && data.page > 1 && data.total > 0) {
             const lastPage = Math.max(1, Math.ceil(data.total / TASK_PAGE_SIZE))
-            return loadTasks({ nextPage: lastPage, nextCategory, nextDueFilter })
+            return loadTasks({
+                nextPage: lastPage,
+                nextCategory,
+                nextDueFilter,
+                nextSearchQuery,
+            })
         }
 
         setTasks(data.tasks)
@@ -70,6 +84,15 @@ function useTasks({ showToast, showConfirm }) {
         setDueFilter(value)
         try {
             await loadTasks({ nextPage: 1, nextDueFilter: value })
+        } catch (err) {
+            showToast(err.message)
+        }
+    }
+
+    async function handleSearchQueryChange(value) {
+        setSearchQuery(value)
+        try {
+            await loadTasks({ nextPage: 1, nextSearchQuery: value })
         } catch (err) {
             showToast(err.message)
         }
@@ -140,7 +163,7 @@ function useTasks({ showToast, showConfirm }) {
 
     // タスクを完了する
     async function handleCompleteTask(taskId, onDone) {
-        if (pendingTaskIdsRef.current.has(taskId)) return
+        if (pendingTaskIdsRef.current.has(taskId)) return false
         addPendingTaskId(taskId)
         try {
             const data = await apiPost(`/api/tasks/${taskId}/complete`)
@@ -172,8 +195,10 @@ function useTasks({ showToast, showConfirm }) {
             } else {
                 showToast('タスクを完了として記録しました')
             }
+            return true
         } catch (err) {
             showToast(err.message)
+            return false
         } finally {
             removePendingTaskId(taskId)
         }
@@ -184,6 +209,7 @@ function useTasks({ showToast, showConfirm }) {
         taskCategoryOptions,
         categoryFilter,
         dueFilter,
+        searchQuery,
         page,
         pageSize: TASK_PAGE_SIZE,
         total,
@@ -192,6 +218,7 @@ function useTasks({ showToast, showConfirm }) {
         loadTasks,
         handleCategoryFilterChange,
         handleDueFilterChange,
+        handleSearchQueryChange,
         handlePageChange,
         handleCreateTask,
         handleDeleteTask,

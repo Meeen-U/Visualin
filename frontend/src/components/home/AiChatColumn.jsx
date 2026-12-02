@@ -7,6 +7,7 @@ function AiChatColumn({
     onChatKeyDown,
     isAiLoading,
     chatAreaRef,
+    chatInputRef,
     onSendChat,
     onClearChat,
     onRegisterSubtask,
@@ -110,6 +111,7 @@ function AiChatColumn({
 
                 <div className="chat-input-area">
                     <input
+                        ref={chatInputRef}
                         type="text"
                         maxLength={AI_TASK_NAME_MAX_LENGTH}
                         placeholder="入力例：車内の清掃、衣替え"

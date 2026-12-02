@@ -1,6 +1,7 @@
 from datetime import timedelta
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -72,11 +73,27 @@ def get_tasks(
         None,
         description="完了状態で絞り込む（未指定なら全件）",
     ),
+    q: Optional[str] = Query(
+        None,
+        max_length=100,
+        description="タスク名・説明文の部分一致検索キーワード",
+    ),
 ):
     """ログイン中ユーザーのタスク一覧を取得する（DB絞り込み・ページング対応）"""
     page, page_size = paging
     owned = db.query(Task).filter(Task.user_id == current_user.id)
     query = owned
+    if isinstance(q, str):
+        q_stripped = q.strip()
+        if q_stripped:
+            escaped = q_stripped.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            query = query.filter(
+                or_(
+                    Task.title.ilike(pattern, escape="\\"),
+                    Task.description.ilike(pattern, escape="\\"),
+                )
+            )
     if category is not None:
         category_stripped = category.strip()
         if category_stripped:
