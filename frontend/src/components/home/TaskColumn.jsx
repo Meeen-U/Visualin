@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import ListPager from './ListPager'
+import { formatTaskSchedule } from '../../utils/validation'
 
 function getTodayDateString() {
     const now = new Date()
@@ -141,7 +142,7 @@ function TaskColumn({
                         ) : null}
 
                         <p className="card-meta">
-                            期限: {task.next_due_date ?? '未設定'} ・ {task.frequency_days}日おき
+                            期限: {task.next_due_date ?? '未設定'} ・ {formatTaskSchedule(task)}
                         </p>
 
                         {task.description ? <p className="card-desc">{task.description}</p> : null}

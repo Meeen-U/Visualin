@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy import or_
@@ -32,13 +32,60 @@ TaskIdPath = Annotated[int, Path(ge=1, le=ENTITY_ID_MAX, description="対象タ�
 router = APIRouter(prefix="/api/tasks", tags=["家事タスク管理"])
 
 
+def _parse_weekdays(raw: Optional[str]) -> list[int]:
+    """DB保存のカンマ区切り曜日文字列（例: '1,4'）を昇順の整数配列に変換する"""
+    if not raw:
+        return []
+    parsed: set[int] = set()
+    for token in raw.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        try:
+            day = int(token)
+        except ValueError:
+            continue
+        if 0 <= day <= 6:
+            parsed.add(day)
+    return sorted(parsed)
+
+
+def _serialize_weekdays(weekdays: Optional[list[int]]) -> Optional[str]:
+    """整数配列（0..6）をDB保存用の昇順カンマ区切り文字列に変換する"""
+    if not weekdays:
+        return None
+    normalized = sorted({d for d in weekdays if 0 <= d <= 6})
+    if not normalized:
+        return None
+    return ",".join(str(d) for d in normalized)
+
+
+def _calculate_next_due_date(
+    base_date: date,
+    repeat_type: str,
+    frequency_days: int,
+    weekdays: list[int],
+    include_base_date: bool = False,
+) -> date:
+    """基準日と繰り返し設定から次回実行予定日を算出する"""
+    if repeat_type == "weekly_days" and weekdays:
+        start_offset = 0 if include_base_date else 1
+        for offset in range(start_offset, start_offset + 7):
+            candidate = base_date + timedelta(days=offset)
+            if candidate.weekday() in weekdays:
+                return candidate
+    return base_date + timedelta(days=frequency_days)
+
+
 def _to_task_response(task: Task) -> TaskResponse:
-    """DBのTaksモデルをレスポンス用のスキーマに変換する"""
+    """DBのTaskモデルをレスポンス用のスキーマに変換する"""
     return TaskResponse(
         task_id=task.id,
         title=task.title,
         description=task.description,
+        repeat_type=task.repeat_type or "interval_days",
         frequency_days=task.frequency_days,
+        repeat_weekdays=_parse_weekdays(task.repeat_weekdays),
         is_completed=task.is_completed,
         next_due_date=task.next_due_date,
         category=task.category,
@@ -141,19 +188,35 @@ def get_tasks(
     )
 
 
-@router.post("", response_model= TaskCreateResponse)
+@router.post("", response_model=TaskCreateResponse)
 def create_task(
     task_in: TaskCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """新しい家事タスクを登録する"""
+    weekdays = task_in.repeat_weekdays or []
+    frequency_days = task_in.frequency_days if task_in.frequency_days is not None else 7
+    next_due_date = task_in.next_due_date
+    if task_in.repeat_type == "weekly_days" and next_due_date is None:
+        next_due_date = _calculate_next_due_date(
+            jst_today(),
+            "weekly_days",
+            frequency_days,
+            weekdays,
+            include_base_date=True,
+        )
+
     new_task = Task(
         user_id=current_user.id,
         title=task_in.title,
         description=task_in.description,
-        frequency_days=task_in.frequency_days,
-        next_due_date=task_in.next_due_date,
+        repeat_type=task_in.repeat_type,
+        frequency_days=frequency_days,
+        repeat_weekdays=(
+            _serialize_weekdays(weekdays) if task_in.repeat_type == "weekly_days" else None
+        ),
+        next_due_date=next_due_date,
         category=task_in.category,
         is_completed=False,
     )
@@ -190,6 +253,23 @@ def update_task(
     task = _get_owned_task(task_id, current_user, db)
 
     update_data = task_in.model_dump(exclude_unset=True)
+
+    final_repeat_type = update_data.get("repeat_type", task.repeat_type or "interval_days")
+    if "repeat_weekdays" in update_data:
+        final_weekdays = update_data["repeat_weekdays"] or []
+    else:
+        final_weekdays = _parse_weekdays(task.repeat_weekdays)
+
+    if final_repeat_type == "weekly_days":
+        if not final_weekdays:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="曜日を1つ以上選択してください",
+            )
+        update_data["repeat_weekdays"] = _serialize_weekdays(final_weekdays)
+    else:
+        update_data["repeat_weekdays"] = None
+
     for key, value in update_data.items():
         setattr(task, key, value)
 
@@ -223,7 +303,7 @@ def complete_task(
 ):
     """
     タスクを「完了」にする
-    実行履歴を保存し、frequency_daysに基づいて次回予定日を再計算する
+    実行履歴を保存し、繰り返し設定（日数間隔または曜日指定）に基づいて次回予定日を再計算する
     """
     task = _get_owned_task(task_id, current_user, db)
 
@@ -235,8 +315,15 @@ def complete_task(
     history = TaskHistory(task_id=task.id, status="completed", executed_at=now)
     db.add(history)
 
+    today = jst_today(now)
     task.is_completed = True
-    task.next_due_date = jst_today(now) + timedelta(days=task.frequency_days)
+    task.next_due_date = _calculate_next_due_date(
+        today,
+        task.repeat_type or "interval_days",
+        task.frequency_days,
+        _parse_weekdays(task.repeat_weekdays),
+        include_base_date=False,
+    )
 
     db.commit()
     db.refresh(task)

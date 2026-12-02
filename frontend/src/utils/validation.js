@@ -35,6 +35,53 @@ export const TASK_DUE_DATE_PRESETS = [
   { label: '1週間後', offsetDays: 7 },
 ]
 
+export const TASK_WEEKDAY_OPTIONS = [
+  { value: 0, label: '月' },
+  { value: 1, label: '火' },
+  { value: 2, label: '水' },
+  { value: 3, label: '木' },
+  { value: 4, label: '金' },
+  { value: 5, label: '土' },
+  { value: 6, label: '日' },
+]
+
+const TASK_WEEKDAY_LABELS = Object.fromEntries(
+  TASK_WEEKDAY_OPTIONS.map((option) => [option.value, option.label])
+)
+
+function normalizeRepeatWeekdays(rawWeekdays) {
+  if (!Array.isArray(rawWeekdays)) {
+    return []
+  }
+
+  const validDays = new Set()
+  for (const day of rawWeekdays) {
+    if (typeof day === 'boolean' || day === null || day === '') {
+      continue
+    }
+    const parsed = Number(day)
+    if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 6) {
+      validDays.add(parsed)
+    }
+  }
+
+  return Array.from(validDays).sort((a, b) => a - b)
+}
+
+/**
+ * タスクの繰り返し設定を表示用ラベルに変換する。
+ */
+export function formatTaskSchedule(task) {
+  if (task?.repeat_type === 'weekly_days' && Array.isArray(task.repeat_weekdays)) {
+    const weekdays = normalizeRepeatWeekdays(task.repeat_weekdays)
+    if (weekdays.length > 0) {
+      const labels = weekdays.map((day) => TASK_WEEKDAY_LABELS[day]).filter(Boolean)
+      return `毎週 ${labels.join('・')}`
+    }
+  }
+  return `${task?.frequency_days}日おき`
+}
+
 /**
  * 今日から offsetDays 日後の日付をローカル時刻基準の YYYY-MM-DD 形式で返す。
  */
@@ -180,7 +227,15 @@ function parseBoundedInteger(rawValue, { min, max, label, required }) {
  * タスク登録・編集フォームの入力値を検証する。
  * errors（項目別エラー）と、エラーがない場合に送信用の payload を返す。
  */
-export function validateTaskForm({ title, category, description, dueDate, frequency }) {
+export function validateTaskForm({
+  title,
+  category,
+  description,
+  dueDate,
+  frequency,
+  repeatType = 'interval_days',
+  repeatWeekdays = [],
+}) {
   const errors = {}
 
   const trimmedTitle = String(title ?? '').trim()
@@ -211,14 +266,37 @@ export function validateTaskForm({ title, category, description, dueDate, freque
     errors.dueDate = '次回予定日は正しい日付形式で入力してください'
   }
 
-  const parsedFrequency = parseBoundedInteger(frequency, {
-    min: TASK_FREQUENCY_MIN,
-    max: TASK_FREQUENCY_MAX,
-    label: '繰り返し間隔',
-    required: true,
-  })
-  if (parsedFrequency.error) {
-    errors.frequency = parsedFrequency.error
+  const normalizedRepeatType = repeatType === 'weekly_days' ? 'weekly_days' : 'interval_days'
+  let frequencyDays = null
+  let normalizedWeekdays = []
+
+  if (normalizedRepeatType === 'weekly_days') {
+    normalizedWeekdays = normalizeRepeatWeekdays(repeatWeekdays)
+    if (normalizedWeekdays.length === 0) {
+      errors.repeatWeekdays = '曜日を1つ以上選択してください'
+    }
+    const parsedFallbackFrequency = parseBoundedInteger(frequency, {
+      min: TASK_FREQUENCY_MIN,
+      max: TASK_FREQUENCY_MAX,
+      label: '繰り返し間隔',
+      required: false,
+    })
+    frequencyDays =
+      !parsedFallbackFrequency.error && parsedFallbackFrequency.value != null
+        ? parsedFallbackFrequency.value
+        : 7
+  } else {
+    const parsedFrequency = parseBoundedInteger(frequency, {
+      min: TASK_FREQUENCY_MIN,
+      max: TASK_FREQUENCY_MAX,
+      label: '繰り返し間隔',
+      required: true,
+    })
+    if (parsedFrequency.error) {
+      errors.frequency = parsedFrequency.error
+    } else {
+      frequencyDays = parsedFrequency.value
+    }
   }
 
   if (Object.keys(errors).length > 0) {
@@ -231,7 +309,9 @@ export function validateTaskForm({ title, category, description, dueDate, freque
       title: trimmedTitle,
       category: trimmedCategory || null,
       next_due_date: trimmedDueDate || null,
-      frequency_days: parsedFrequency.value,
+      repeat_type: normalizedRepeatType,
+      repeat_weekdays: normalizedWeekdays,
+      frequency_days: frequencyDays,
       description: trimmedDescription || null,
     },
   }
