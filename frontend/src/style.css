@@ -109,6 +109,23 @@ header a:hover { border-color: var(--ink); color: var(--ink); }
     min-width: 0;
 }
 
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    min-width: 0;
+}
+.header-user {
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .content { padding: 28px 20px 20px; }
 
 /* =========================================
@@ -138,6 +155,18 @@ header a:hover { border-color: var(--ink); color: var(--ink); }
     }
     .header-date {
         font-size: .78rem;
+    }
+    .header-actions {
+        gap: 8px;
+    }
+    .header-user {
+        font-size: .8rem;
+        max-width: 112px;
+    }
+    header a {
+        padding: 6px 12px;
+        font-size: .84rem;
+        min-height: 40px;
     }
     .mobile-tab-bar {
         display: grid;
@@ -478,6 +507,82 @@ textarea.input-error:focus {
 }
 :focus-visible { outline: 3px solid rgba(47,125,107,.35); outline-offset: 2px; }
 
+.password-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+.password-input-wrap .password-input {
+    padding-right: 68px;
+}
+.password-toggle-btn {
+    position: absolute;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: .78rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1.5px solid #B9AFA1;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease;
+}
+.password-toggle-btn:hover:not(:disabled),
+.password-toggle-btn[aria-pressed="true"] {
+    background: var(--sticky-yellow);
+    border-color: var(--ink);
+}
+.password-toggle-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.search-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 100%;
+    width: 100%;
+}
+.search-box .search-input {
+    width: 100%;
+    min-height: 40px;
+    padding: 7px 38px 7px 12px;
+    font-size: .9rem;
+}
+.search-clear-btn {
+    position: absolute;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    border: none;
+    border-radius: 50%;
+    font-family: inherit;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+.search-clear-btn:hover {
+    background: rgba(43, 34, 26, .08);
+    color: var(--ink);
+}
+
 .filter-select {
     width: auto;
     flex: 1 1 130px;
@@ -610,6 +715,12 @@ textarea.input-error:focus {
 .panel-item-title { margin: 0 0 10px; color: var(--ink); font-size: 1.15rem; }
 .panel-detail-row { margin: 0 0 8px; font-size: .95rem; }
 .panel-detail-desc { margin: 0 0 18px; font-size: .95rem; color: var(--ink-soft); line-height: 1.6; }
+.detail-primary-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+}
 .panel-actions { display: flex; gap: 10px; margin-top: 16px; }
 .panel-actions .btn { flex: 1; width: auto; }
 .restock-box {

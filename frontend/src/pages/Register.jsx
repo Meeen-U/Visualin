@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import Header from '../components/Header'
-import { apiPost, saveToken } from '../api/client'
+import PasswordInput from '../components/PasswordInput'
+import { apiPost, saveToken, saveUserName } from '../api/client'
 import {
   PASSWORD_MIN_LENGTH,
   USERNAME_MAX_LENGTH,
@@ -61,6 +62,7 @@ function Register() {
         password_confirm: passwordConfirm,
       })
       saveToken(data.access_token)
+      saveUserName(data.user?.name || trimmedName)
       navigate('/register-complete')
     } catch (err) {
       setErrorMessage(err.message)
@@ -100,8 +102,8 @@ function Register() {
             </div>
             <div className="form-group">
               <label>パスワード</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 placeholder={`${PASSWORD_MIN_LENGTH}文字以上`}
                 minLength={PASSWORD_MIN_LENGTH}
                 value={password}
@@ -111,8 +113,8 @@ function Register() {
             </div>
             <div className="form-group">
               <label>パスワード（確認用）</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 placeholder="もう一度入力してください"
                 minLength={PASSWORD_MIN_LENGTH}
                 value={passwordConfirm}

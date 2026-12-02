@@ -8,6 +8,7 @@ function useItems({ showToast, showConfirm }) {
     const [items, setItems] = useState([])
     const [categoryFilter, setCategoryFilter] = useState('')
     const [alertOnly, setAlertOnly] = useState(false)
+    const [searchQuery, setSearchQuery] = useState('')
     const [page, setPage] = useState(1)
     const [total, setTotal] = useState(0)
     const [itemCategoryOptions, setItemCategoryOptions] = useState([])
@@ -17,6 +18,7 @@ function useItems({ showToast, showConfirm }) {
 
     const isSubmittingRef = useRef(false)
     const pendingItemIdsRef = useRef(new Set())
+    const loadSeqRef = useRef(0)
 
     function addPendingItemId(itemId) {
         pendingItemIdsRef.current.add(itemId)
@@ -32,6 +34,7 @@ function useItems({ showToast, showConfirm }) {
         nextPage = page,
         nextCategory = categoryFilter,
         nextAlertOnly = alertOnly,
+        nextSearchQuery = searchQuery,
     } = {}) {
         const params = new URLSearchParams({
             page: String(nextPage),
@@ -43,12 +46,23 @@ function useItems({ showToast, showConfirm }) {
         if (nextAlertOnly) {
             params.set('is_alert', 'true')
         }
+        const trimmedQuery = nextSearchQuery.trim()
+        if (trimmedQuery) {
+            params.set('q', trimmedQuery)
+        }
 
+        const seq = ++loadSeqRef.current
         const data = await apiGet(`/api/items?${params.toString()}`)
+        if (seq !== loadSeqRef.current) return
 
         if (data.items.length === 0 && data.page > 1 && data.total > 0) {
             const lastPage = Math.max(1, Math.ceil(data.total / ITEM_PAGE_SIZE))
-            return loadItems({ nextPage: lastPage, nextCategory, nextAlertOnly })
+            return loadItems({
+                nextPage: lastPage,
+                nextCategory,
+                nextAlertOnly,
+                nextSearchQuery,
+            })
         }
 
         setItems(data.items)
@@ -71,6 +85,15 @@ function useItems({ showToast, showConfirm }) {
         setAlertOnly(checked)
         try {
             await loadItems({ nextPage: 1, nextAlertOnly: checked })
+        } catch (err) {
+            showToast(err.message)
+        }
+    }
+
+    async function handleSearchQueryChange(value) {
+        setSearchQuery(value)
+        try {
+            await loadItems({ nextPage: 1, nextSearchQuery: value })
         } catch (err) {
             showToast(err.message)
         }
@@ -209,6 +232,7 @@ function useItems({ showToast, showConfirm }) {
         itemCategoryOptions,
         categoryFilter,
         alertOnly,
+        searchQuery,
         alertCount,
         page,
         pageSize: ITEM_PAGE_SIZE,
@@ -218,6 +242,7 @@ function useItems({ showToast, showConfirm }) {
         loadItems,
         handleCategoryFilterChange,
         handleAlertOnlyChange,
+        handleSearchQueryChange,
         handlePageChange,
         handleCreateItem,
         handleUpdateItem,

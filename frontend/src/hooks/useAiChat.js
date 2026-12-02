@@ -50,6 +50,7 @@ function useAiChat({ onRegisterTask }) {
     const [livingEnvironment, setLivingEnvironment] = useState(getInitialLivingEnvironment)
 
     const chatAreaRef = useRef(null)
+    const chatInputRef = useRef(null)
     const chatMessageIdRef = useRef(1)
 
     useEffect(() => {
@@ -147,6 +148,14 @@ function useAiChat({ onRegisterTask }) {
         chatMessageIdRef.current = 1
     }
 
+    function prefillChatInput(text) {
+        setShowSeasonForm(false)
+        setChatInput(String(text ?? '').slice(0, AI_TASK_NAME_MAX_LENGTH))
+        requestAnimationFrame(() => {
+            chatInputRef.current?.focus()
+        })
+    }
+
     function openTaskRegisterFromSubtask(subtask) {
         onRegisterTask({
             title: subtask.title,
@@ -167,10 +176,12 @@ function useAiChat({ onRegisterTask }) {
         livingEnvironment,
         setLivingEnvironment: updateLivingEnvironment,
         chatAreaRef,
+        chatInputRef,
         handleSendChat,
         handleProposeTasks,
         handleChatKeyDown,
         clearChat,
+        prefillChatInput,
         openTaskRegisterFromSubtask,
     }
 }

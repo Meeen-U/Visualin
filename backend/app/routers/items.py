@@ -59,11 +59,22 @@ def get_items(
         None,
         description="在庫アラート状態で絞り込む（true: アラート品のみ, false: 通常品のみ, 未指定: 全件）",
     ),
+    q: Optional[str] = Query(
+        None,
+        max_length=100,
+        description="消耗品名の部分一致検索キーワード",
+    ),
 ):
     """ログイン中ユーザーの消耗品一覧・在庫を取得する（DB絞り込み・ページング対応）"""
     page, page_size = paging
     owned = db.query(Item).filter(Item.user_id == current_user.id)
     query = owned
+    if isinstance(q, str):
+        q_stripped = q.strip()
+        if q_stripped:
+            escaped = q_stripped.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            pattern = f"%{escaped}%"
+            query = query.filter(Item.name.ilike(pattern, escape="\\"))
     if category is not None:
         category_stripped = category.strip()
         if category_stripped:

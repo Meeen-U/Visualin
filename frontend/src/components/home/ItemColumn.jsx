@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import ListPager from './ListPager'
 
 function ItemColumn({
@@ -7,6 +8,8 @@ function ItemColumn({
     onCategoryFilterChange,
     alertOnly,
     onAlertOnlyChange,
+    searchQuery = '',
+    onSearchQueryChange,
     alertCount,
     page,
     pageSize,
@@ -18,11 +21,34 @@ function ItemColumn({
     onOpenRegister,
     pendingItemIds = new Set(),
 }) {
-    const hasFilter = Boolean(categoryFilter || alertOnly)
+    const [inputValue, setInputValue] = useState(searchQuery)
+    const lastSubmittedRef = useRef(searchQuery)
+    const onSearchQueryChangeRef = useRef(onSearchQueryChange)
+
+    useEffect(() => {
+        onSearchQueryChangeRef.current = onSearchQueryChange
+    }, [onSearchQueryChange])
+
+    useEffect(() => {
+        if (inputValue === lastSubmittedRef.current) return undefined
+        const timerId = setTimeout(() => {
+            lastSubmittedRef.current = inputValue
+            onSearchQueryChangeRef.current?.(inputValue)
+        }, 300)
+        return () => clearTimeout(timerId)
+    }, [inputValue])
+
+    function handleClearSearch() {
+        lastSubmittedRef.current = ''
+        setInputValue('')
+        onSearchQueryChange?.('')
+    }
+
+    const hasFilter = Boolean(categoryFilter || alertOnly || searchQuery)
     const emptyMessage =
         !hasFilter && total === 0
             ? 'まだ消耗品が登録されていません 📝'
-            : alertOnly && !categoryFilter
+            : alertOnly && !categoryFilter && !searchQuery
                 ? '他に不足しているものはありません 🎉'
                 : '条件に一致する消耗品はありません'
 
@@ -34,6 +60,26 @@ function ItemColumn({
                     <span className="badge">{alertCount}</span>
                 </h2>
                 <div className="filter-bar">
+                    <div className="search-box">
+                        <input
+                            type="text"
+                            className="search-input"
+                            aria-label="消耗品名で検索"
+                            placeholder="消耗品名で検索..."
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                        />
+                        {inputValue ? (
+                            <button
+                                type="button"
+                                className="search-clear-btn"
+                                aria-label="検索キーワードをクリア"
+                                onClick={handleClearSearch}
+                            >
+                                ×
+                            </button>
+                        ) : null}
+                    </div>
                     <select
                         aria-label="カテゴリで絞り込み"
                         className="filter-select"

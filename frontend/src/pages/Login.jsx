@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import Header from '../components/Header'
-import { apiPost, saveToken, consumeAuthNotice } from '../api/client'
+import PasswordInput from '../components/PasswordInput'
+import { apiPost, saveToken, saveUserName, consumeAuthNotice } from '../api/client'
 import { validateEmail } from '../utils/validation'
 
 function Login() {
@@ -32,6 +33,7 @@ function Login() {
     try {
       const data = await apiPost('/api/auth/login', { email: email.trim(), password })
       saveToken(data.access_token)
+      saveUserName(data.user?.name || '')
       navigate('/home')
     } catch (err) {
       setErrorMessage(err.message)
@@ -60,8 +62,8 @@ function Login() {
             </div>
             <div className="form-group">
               <label>パスワード</label>
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

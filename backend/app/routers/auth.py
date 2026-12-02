@@ -86,6 +86,11 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
 
     return LoginResponse(
         message="ログインに成功しました",
+        user=UserResponse(
+            user_id=user.id,
+            name=user.username,
+            email=user.email,
+        ),
         access_token=access_token,
     )
 

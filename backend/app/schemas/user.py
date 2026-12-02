@@ -49,6 +49,7 @@ class RegisterResponse(BaseModel):
 class LoginResponse(BaseModel):
     """ログイン成功時のレスポンス全体"""
     message: str
+    user: UserResponse
     access_token: str
     token_type: str = "bearer"
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import Header from '../components/Header'
+import PasswordInput from '../components/PasswordInput'
 import { apiPost } from '../api/client'
 import { useToast } from '../contexts/useToast'
 import {
@@ -127,8 +128,7 @@ function PasswordReset() {
               <form onSubmit={handleConfirmReset} noValidate>
                 <div className="form-group">
                   <label>新しいパスワード</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     placeholder={`${PASSWORD_MIN_LENGTH}文字以上`}
                     minLength={PASSWORD_MIN_LENGTH}
@@ -139,8 +139,7 @@ function PasswordReset() {
                 </div>
                 <div className="form-group">
                   <label>新しいパスワード（確認用）</label>
-                  <input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     placeholder="もう一度入力してください"
                     minLength={PASSWORD_MIN_LENGTH}
