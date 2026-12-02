@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
+import TaskRepeatFields from './TaskRepeatFields'
 import {
     CATEGORY_MAX_LENGTH,
     TASK_DESCRIPTION_MAX_LENGTH,
     TASK_DUE_DATE_PRESETS,
-    TASK_FREQUENCY_MAX,
-    TASK_FREQUENCY_MIN,
-    TASK_FREQUENCY_PRESETS,
     TASK_TITLE_MAX_LENGTH,
     getOffsetDateString,
     validateTaskForm,
@@ -16,6 +14,12 @@ function TaskRegisterForm({ onSubmit, categoryOptions, initialValues, isSubmitti
     const [title, setTitle] = useState(initialValues?.title ?? '')
     const [category, setCategory] = useState('')
     const [dueDate, setDueDate] = useState('')
+    const [repeatType, setRepeatType] = useState(
+        initialValues?.repeat_type === 'weekly_days' ? 'weekly_days' : 'interval_days'
+    )
+    const [repeatWeekdays, setRepeatWeekdays] = useState(
+        Array.isArray(initialValues?.repeat_weekdays) ? [...initialValues.repeat_weekdays] : []
+    )
     const [frequency, setFrequency] = useState(
         initialValues?.frequency_days != null ? String(initialValues.frequency_days) : ''
     )
@@ -31,6 +35,21 @@ function TaskRegisterForm({ onSubmit, categoryOptions, initialValues, isSubmitti
         })
     }
 
+    function handleRepeatTypeChange(nextType) {
+        setRepeatType(nextType)
+        clearError('frequency')
+        clearError('repeatWeekdays')
+    }
+
+    function toggleWeekday(dayValue) {
+        setRepeatWeekdays((prev) =>
+            prev.includes(dayValue)
+                ? prev.filter((day) => day !== dayValue)
+                : [...prev, dayValue].sort((a, b) => a - b)
+        )
+        clearError('repeatWeekdays')
+    }
+
     function handleSubmit(e) {
         e.preventDefault()
         if (isSubmitting) return
@@ -41,6 +60,8 @@ function TaskRegisterForm({ onSubmit, categoryOptions, initialValues, isSubmitti
             description,
             dueDate,
             frequency,
+            repeatType,
+            repeatWeekdays,
         })
 
         if (!payload) {
@@ -51,8 +72,6 @@ function TaskRegisterForm({ onSubmit, categoryOptions, initialValues, isSubmitti
         setErrors({})
         onSubmit(payload)
     }
-
-    const trimmedFrequency = String(frequency).trim()
 
     return (
         <form onSubmit={handleSubmit} noValidate>
@@ -162,50 +181,19 @@ function TaskRegisterForm({ onSubmit, categoryOptions, initialValues, isSubmitti
                     </p>
                 ) : null}
             </div>
-            <div className="form-group">
-                <label>
-                    繰り返し間隔（日） <span className="required-mark" aria-hidden="true">*</span>
-                </label>
-                <input
-                    type="number"
-                    placeholder="7"
-                    min={TASK_FREQUENCY_MIN}
-                    max={TASK_FREQUENCY_MAX}
-                    step={1}
-                    required
-                    aria-invalid={Boolean(errors.frequency)}
-                    className={errors.frequency ? 'input-error' : undefined}
-                    value={frequency}
-                    onChange={(e) => {
-                        setFrequency(e.target.value)
-                        clearError('frequency')
-                    }}
-                />
-                <div className="quick-preset-group" aria-label="繰り返し間隔のクイック選択">
-                    {TASK_FREQUENCY_PRESETS.map((preset) => {
-                        const isActive = trimmedFrequency === String(preset.days)
-                        return (
-                            <button
-                                key={preset.days}
-                                type="button"
-                                className={`quick-preset-btn${isActive ? ' is-active' : ''}`}
-                                disabled={isSubmitting}
-                                onClick={() => {
-                                    setFrequency(String(preset.days))
-                                    clearError('frequency')
-                                }}
-                            >
-                                {preset.label}
-                            </button>
-                        )
-                    })}
-                </div>
-                {errors.frequency ? (
-                    <p className="form-error" role="alert">
-                        {errors.frequency}
-                    </p>
-                ) : null}
-            </div>
+            <TaskRepeatFields
+                repeatType={repeatType}
+                frequency={frequency}
+                repeatWeekdays={repeatWeekdays}
+                errors={errors}
+                isSubmitting={isSubmitting}
+                onRepeatTypeChange={handleRepeatTypeChange}
+                onFrequencyChange={(value) => {
+                    setFrequency(value)
+                    clearError('frequency')
+                }}
+                onToggleWeekday={toggleWeekday}
+            />
             <button type="submit" className="btn" disabled={isSubmitting}>
                 {isSubmitting ? '登録中...' : '登録を確定'}
             </button>
@@ -222,7 +210,7 @@ function TaskRegisterPanel({
     isSubmitting = false,
 }) {
     const formKey = initialValues
-        ? `${initialValues.title ?? ''}-${initialValues.frequency_days ?? ''}-${initialValues.description ?? ''}`
+        ? `${initialValues.title ?? ''}-${initialValues.frequency_days ?? ''}-${initialValues.repeat_type ?? ''}-${Array.isArray(initialValues.repeat_weekdays) ? initialValues.repeat_weekdays.join(',') : ''}-${initialValues.description ?? ''}`
         : 'new'
 
     return (

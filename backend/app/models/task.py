@@ -16,6 +16,8 @@ class Task(Base):
     title = Column(String, nullable=False)
     description = Column(String, nullable=True)
     frequency_days = Column(Integer, nullable=False)  # 実行間隔（日数）
+    repeat_type = Column(String(20), nullable=False, default="interval_days", server_default="interval_days")
+    repeat_weekdays = Column(String(32), nullable=True)  # 0..6 の昇順カンマ区切り（0=月..6=日）
     is_completed = Column(Boolean, default=False)      # 直近実行済みかの表示フラグ
     next_due_date = Column(Date, nullable=True)         # 次回実行予定日
     category = Column(String, nullable=True)

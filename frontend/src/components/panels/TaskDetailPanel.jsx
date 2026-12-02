@@ -1,6 +1,7 @@
 import FloatingPanel from '../FloatingPanel'
 import useEntityHistories from '../../hooks/useEntityHistories'
 import { formatHistoryDateTime } from '../../utils/dateFormat'
+import { formatTaskSchedule } from '../../utils/validation'
 
 const HISTORY_LIMIT = 10
 
@@ -29,7 +30,7 @@ function TaskDetailContent({ task, onEdit, onDelete, onComplete, onBreakdown, is
                 <strong>次回予定日:</strong> {task.next_due_date ?? '未設定'}
             </p>
             <p className="panel-detail-row">
-                <strong>繰り返し:</strong> {task.frequency_days}日おき
+                <strong>繰り返し:</strong> {formatTaskSchedule(task)}
             </p>
             <p className="panel-detail-row">
                 <strong>前回の完了日時:</strong> {lastCompletedLabel}

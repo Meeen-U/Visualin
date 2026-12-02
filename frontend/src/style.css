@@ -505,6 +505,91 @@ textarea.input-error:focus {
     opacity: .45;
     cursor: not-allowed;
 }
+.repeat-mode-toggle {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.repeat-mode-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: .88rem;
+    font-weight: 700;
+    color: var(--ink);
+    background: #fff;
+    border: 1.5px solid #B9AFA1;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.repeat-mode-btn:hover:not(:disabled) {
+    background: var(--sticky-yellow);
+    border-color: var(--ink);
+}
+.repeat-mode-btn.is-active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+}
+.repeat-mode-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+.weekday-picker {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+}
+.weekday-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 42px;
+    padding: 6px 2px;
+    font-family: inherit;
+    font-size: .9rem;
+    font-weight: 700;
+    color: var(--ink);
+    background: #fff;
+    border: 1.5px solid #B9AFA1;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.weekday-btn.is-sat {
+    color: #2B5E8C;
+}
+.weekday-btn.is-sun {
+    color: var(--danger);
+}
+.weekday-btn:hover:not(:disabled) {
+    background: var(--sticky-yellow);
+    border-color: var(--ink);
+}
+.weekday-btn.is-active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+}
+.weekday-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+}
+@media (max-width: 420px) {
+    .weekday-picker {
+        gap: 4px;
+    }
+    .weekday-btn {
+        min-height: 40px;
+        font-size: .84rem;
+    }
+}
 :focus-visible { outline: 3px solid rgba(47,125,107,.35); outline-offset: 2px; }
 
 .password-input-wrap {

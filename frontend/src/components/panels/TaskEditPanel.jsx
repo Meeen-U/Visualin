@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
+import TaskRepeatFields from './TaskRepeatFields'
 import {
   CATEGORY_MAX_LENGTH,
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_DUE_DATE_PRESETS,
-  TASK_FREQUENCY_MAX,
-  TASK_FREQUENCY_MIN,
-  TASK_FREQUENCY_PRESETS,
   TASK_TITLE_MAX_LENGTH,
   getOffsetDateString,
   validateTaskForm,
@@ -16,6 +14,12 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
   const [title, setTitle] = useState(task.title ?? '')
   const [category, setCategory] = useState(task.category ?? '')
   const [dueDate, setDueDate] = useState(task.next_due_date ?? '')
+  const [repeatType, setRepeatType] = useState(
+    task.repeat_type === 'weekly_days' ? 'weekly_days' : 'interval_days'
+  )
+  const [repeatWeekdays, setRepeatWeekdays] = useState(
+    Array.isArray(task.repeat_weekdays) ? [...task.repeat_weekdays] : []
+  )
   const [frequency, setFrequency] = useState(
     task.frequency_days != null ? String(task.frequency_days) : ''
   )
@@ -31,6 +35,21 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
     })
   }
 
+  function handleRepeatTypeChange(nextType) {
+    setRepeatType(nextType)
+    clearError('frequency')
+    clearError('repeatWeekdays')
+  }
+
+  function toggleWeekday(dayValue) {
+    setRepeatWeekdays((prev) =>
+      prev.includes(dayValue)
+        ? prev.filter((day) => day !== dayValue)
+        : [...prev, dayValue].sort((a, b) => a - b)
+    )
+    clearError('repeatWeekdays')
+  }
+
   function handleSubmit(e) {
     e.preventDefault()
     if (isSubmitting) return
@@ -41,6 +60,8 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
       description,
       dueDate,
       frequency,
+      repeatType,
+      repeatWeekdays,
     })
 
     if (!payload) {
@@ -51,8 +72,6 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
     setErrors({})
     onSubmit(task.task_id, payload)
   }
-
-  const trimmedFrequency = String(frequency).trim()
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -161,49 +180,19 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
           </p>
         ) : null}
       </div>
-      <div className="form-group">
-        <label>
-          繰り返し間隔 (日) <span className="required-mark" aria-hidden="true">*</span>
-        </label>
-        <input
-          type="number"
-          min={TASK_FREQUENCY_MIN}
-          max={TASK_FREQUENCY_MAX}
-          step={1}
-          required
-          aria-invalid={Boolean(errors.frequency)}
-          className={errors.frequency ? 'input-error' : undefined}
-          value={frequency}
-          onChange={(e) => {
-            setFrequency(e.target.value)
-            clearError('frequency')
-          }}
-        />
-        <div className="quick-preset-group" aria-label="繰り返し間隔のクイック選択">
-          {TASK_FREQUENCY_PRESETS.map((preset) => {
-            const isActive = trimmedFrequency === String(preset.days)
-            return (
-              <button
-                key={preset.days}
-                type="button"
-                className={`quick-preset-btn${isActive ? ' is-active' : ''}`}
-                disabled={isSubmitting}
-                onClick={() => {
-                  setFrequency(String(preset.days))
-                  clearError('frequency')
-                }}
-              >
-                {preset.label}
-              </button>
-            )
-          })}
-        </div>
-        {errors.frequency ? (
-          <p className="form-error" role="alert">
-            {errors.frequency}
-          </p>
-        ) : null}
-      </div>
+      <TaskRepeatFields
+        repeatType={repeatType}
+        frequency={frequency}
+        repeatWeekdays={repeatWeekdays}
+        errors={errors}
+        isSubmitting={isSubmitting}
+        onRepeatTypeChange={handleRepeatTypeChange}
+        onFrequencyChange={(value) => {
+          setFrequency(value)
+          clearError('frequency')
+        }}
+        onToggleWeekday={toggleWeekday}
+      />
       <button type="submit" className="btn" disabled={isSubmitting}>
         {isSubmitting ? '保存中...' : '変更を保存'}
       </button>
@@ -230,7 +219,7 @@ function TaskEditPanel({
       initialLeft="35%"
     >
       <TaskEditForm
-        key={task.task_id}
+        key={`${task.task_id}-${isOpen}`}
         task={task}
         onSubmit={onSubmit}
         categoryOptions={categoryOptions}
