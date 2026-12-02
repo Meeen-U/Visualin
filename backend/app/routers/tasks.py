@@ -69,10 +69,11 @@ def _calculate_next_due_date(
 ) -> date:
     """基準日と繰り返し設定から次回実行予定日を算出する"""
     if repeat_type == "weekly_days" and weekdays:
+        weekday_set = set(weekdays)
         start_offset = 0 if include_base_date else 1
         for offset in range(start_offset, start_offset + 7):
             candidate = base_date + timedelta(days=offset)
-            if candidate.weekday() in weekdays:
+            if candidate.weekday() in weekday_set:
                 return candidate
     return base_date + timedelta(days=frequency_days)
 

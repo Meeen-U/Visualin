@@ -1,14 +1,11 @@
 import { useState } from 'react'
 import FloatingPanel from '../FloatingPanel'
+import TaskRepeatFields from './TaskRepeatFields'
 import {
   CATEGORY_MAX_LENGTH,
   TASK_DESCRIPTION_MAX_LENGTH,
   TASK_DUE_DATE_PRESETS,
-  TASK_FREQUENCY_MAX,
-  TASK_FREQUENCY_MIN,
-  TASK_FREQUENCY_PRESETS,
   TASK_TITLE_MAX_LENGTH,
-  TASK_WEEKDAY_OPTIONS,
   getOffsetDateString,
   validateTaskForm,
 } from '../../utils/validation'
@@ -75,8 +72,6 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
     setErrors({})
     onSubmit(task.task_id, payload)
   }
-
-  const trimmedFrequency = String(frequency).trim()
 
   return (
     <form onSubmit={handleSubmit} noValidate>
@@ -185,105 +180,19 @@ function TaskEditForm({ task, onSubmit, categoryOptions, isSubmitting }) {
           </p>
         ) : null}
       </div>
-      <div className="form-group">
-        <label>
-          繰り返し <span className="required-mark" aria-hidden="true">*</span>
-        </label>
-        <div className="repeat-mode-toggle" role="group" aria-label="繰り返し方法の選択">
-          <button
-            type="button"
-            className={`repeat-mode-btn${repeatType === 'interval_days' ? ' is-active' : ''}`}
-            aria-pressed={repeatType === 'interval_days'}
-            disabled={isSubmitting}
-            onClick={() => handleRepeatTypeChange('interval_days')}
-          >
-            日数で指定
-          </button>
-          <button
-            type="button"
-            className={`repeat-mode-btn${repeatType === 'weekly_days' ? ' is-active' : ''}`}
-            aria-pressed={repeatType === 'weekly_days'}
-            disabled={isSubmitting}
-            onClick={() => handleRepeatTypeChange('weekly_days')}
-          >
-            曜日で指定
-          </button>
-        </div>
-        {repeatType === 'interval_days' ? (
-          <>
-            <input
-              type="number"
-              min={TASK_FREQUENCY_MIN}
-              max={TASK_FREQUENCY_MAX}
-              step={1}
-              required
-              aria-label="繰り返し間隔（日）"
-              aria-invalid={Boolean(errors.frequency)}
-              className={errors.frequency ? 'input-error' : undefined}
-              value={frequency}
-              onChange={(e) => {
-                setFrequency(e.target.value)
-                clearError('frequency')
-              }}
-            />
-            <div className="quick-preset-group" aria-label="繰り返し間隔のクイック選択">
-              {TASK_FREQUENCY_PRESETS.map((preset) => {
-                const isActive = trimmedFrequency === String(preset.days)
-                return (
-                  <button
-                    key={preset.days}
-                    type="button"
-                    className={`quick-preset-btn${isActive ? ' is-active' : ''}`}
-                    disabled={isSubmitting}
-                    onClick={() => {
-                      setFrequency(String(preset.days))
-                      clearError('frequency')
-                    }}
-                  >
-                    {preset.label}
-                  </button>
-                )
-              })}
-            </div>
-            {errors.frequency ? (
-              <p className="form-error" role="alert">
-                {errors.frequency}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <div className="weekday-picker" role="group" aria-label="繰り返す曜日を選択">
-              {TASK_WEEKDAY_OPTIONS.map((option) => {
-                const isSelected = repeatWeekdays.includes(option.value)
-                const dayClass =
-                  option.value === 5
-                    ? ' is-sat'
-                    : option.value === 6
-                      ? ' is-sun'
-                      : ''
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    className={`weekday-btn${dayClass}${isSelected ? ' is-active' : ''}`}
-                    aria-pressed={isSelected}
-                    disabled={isSubmitting}
-                    onClick={() => toggleWeekday(option.value)}
-                  >
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
-            {errors.repeatWeekdays ? (
-              <p className="form-error" role="alert">
-                {errors.repeatWeekdays}
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
+      <TaskRepeatFields
+        repeatType={repeatType}
+        frequency={frequency}
+        repeatWeekdays={repeatWeekdays}
+        errors={errors}
+        isSubmitting={isSubmitting}
+        onRepeatTypeChange={handleRepeatTypeChange}
+        onFrequencyChange={(value) => {
+          setFrequency(value)
+          clearError('frequency')
+        }}
+        onToggleWeekday={toggleWeekday}
+      />
       <button type="submit" className="btn" disabled={isSubmitting}>
         {isSubmitting ? '保存中...' : '変更を保存'}
       </button>
