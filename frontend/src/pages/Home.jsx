@@ -6,6 +6,7 @@ import { useConfirm } from '../contexts/useConfirm'
 import useTasks from '../hooks/useTasks'
 import useItems from '../hooks/useItems'
 import useAiChat from '../hooks/useAiChat'
+import useHomePanels from '../hooks/useHomePanels'
 import HomeHeader from '../components/home/HomeHeader'
 import TaskColumn from '../components/home/TaskColumn'
 import ItemColumn from '../components/home/ItemColumn'
@@ -24,20 +25,13 @@ function Home() {
 
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
-
-  const [openPanel, setOpenPanel] = useState(null)
-  const [selectedTask, setSelectedTask] = useState(null)
-  const [selectedItem, setSelectedItem] = useState(null)
-  const [taskInitialValues, setTaskInitialValues] = useState(null)
   const [activeTab, setActiveTab] = useState('tasks')
 
+  const panels = useHomePanels()
   const taskState = useTasks({ showToast, showConfirm })
   const itemState = useItems({ showToast, showConfirm })
   const aiChat = useAiChat({
-    onRegisterTask: (value) => {
-      setTaskInitialValues(value)
-      setOpenPanel('taskRegister')
-    },
+    onRegisterTask: panels.openTaskRegisterWithInitial,
   })
 
   const initialLoadersRef = useRef({
@@ -76,35 +70,6 @@ function Home() {
     }
   }
 
-  function closePanel() {
-    setOpenPanel(null)
-  }
-
-  function openTaskDetail(task) {
-    setSelectedTask(task)
-    setOpenPanel('taskDetail')
-  }
-
-  function openItemDetail(item) {
-    setSelectedItem(item)
-    setOpenPanel('itemDetail')
-  }
-
-  function openTaskRegister() {
-    setTaskInitialValues(null)
-    setOpenPanel('taskRegister')
-  }
-
-  function syncSelectedTask(updatedTask) {
-    if (!updatedTask) return
-    setSelectedTask((prev) => (prev?.task_id === updatedTask.task_id ? updatedTask : prev))
-  }
-
-  function syncSelectedItem(updatedItem) {
-    if (!updatedItem) return
-    setSelectedItem((prev) => (prev?.item_id === updatedItem.item_id ? updatedItem : prev))
-  }
-
   const userName = getUserName()
 
   return (
@@ -138,9 +103,9 @@ function Home() {
               pageSize={taskState.pageSize}
               total={taskState.total}
               onPageChange={taskState.handlePageChange}
-              onOpenDetail={openTaskDetail}
-              onComplete={(taskId) => taskState.handleCompleteTask(taskId, syncSelectedTask)}
-              onOpenRegister={openTaskRegister}
+              onOpenDetail={panels.openTaskDetail}
+              onComplete={(taskId) => taskState.handleCompleteTask(taskId, panels.syncSelectedTask)}
+              onOpenRegister={panels.openTaskRegister}
               pendingTaskIds={taskState.pendingTaskIds}
             />
 
@@ -158,12 +123,12 @@ function Home() {
               pageSize={itemState.pageSize}
               total={itemState.total}
               onPageChange={itemState.handlePageChange}
-              onOpenDetail={openItemDetail}
-              onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
+              onOpenDetail={panels.openItemDetail}
+              onConsume={(itemId) => itemState.handleConsumeItem(itemId, panels.syncSelectedItem)}
               onRestock={(itemId, quantity = 1) =>
-                itemState.handleRestockItem(itemId, quantity, syncSelectedItem)
+                itemState.handleRestockItem(itemId, quantity, panels.syncSelectedItem)
               }
-              onOpenRegister={() => setOpenPanel('itemRegister')}
+              onOpenRegister={panels.openItemRegister}
               pendingItemIds={itemState.pendingItemIds}
             />
 
@@ -191,76 +156,74 @@ function Home() {
       </div>
 
       <TaskRegisterPanel
-        isOpen={openPanel === 'taskRegister'}
-        onClose={closePanel}
-        onSubmit={(input) => taskState.handleCreateTask(input, closePanel)}
+        isOpen={panels.openPanel === 'taskRegister'}
+        onClose={panels.closePanel}
+        onSubmit={(input) => taskState.handleCreateTask(input, panels.closePanel)}
         categoryOptions={taskState.taskCategoryOptions}
-        initialValues={taskInitialValues}
+        initialValues={panels.taskInitialValues}
         isSubmitting={taskState.isSubmitting}
       />
 
       <TaskDetailPanel
-        isOpen={openPanel === 'taskDetail'}
-        onClose={closePanel}
-        task={selectedTask}
-        onEdit={() => setOpenPanel('taskEdit')}
-        onDelete={(taskId) => taskState.handleDeleteTask(taskId, closePanel)}
+        isOpen={panels.openPanel === 'taskDetail'}
+        onClose={panels.closePanel}
+        task={panels.selectedTask}
+        onEdit={panels.openTaskEdit}
+        onDelete={(taskId) => taskState.handleDeleteTask(taskId, panels.closePanel)}
         onComplete={async (taskId) => {
-          const ok = await taskState.handleCompleteTask(taskId, syncSelectedTask)
-          if (ok) closePanel()
+          const ok = await taskState.handleCompleteTask(taskId, panels.syncSelectedTask)
+          if (ok) panels.closePanel()
         }}
         onBreakdown={(taskTitle) => {
-          closePanel()
+          panels.closePanel()
           setActiveTab('chat')
           aiChat.prefillChatInput(taskTitle)
         }}
-        isBusy={Boolean(selectedTask && taskState.pendingTaskIds.has(selectedTask.task_id))}
+        isBusy={Boolean(
+          panels.selectedTask && taskState.pendingTaskIds.has(panels.selectedTask.task_id)
+        )}
       />
 
       <TaskEditPanel
-        isOpen={openPanel === 'taskEdit'}
-        onClose={closePanel}
-        task={selectedTask}
+        isOpen={panels.openPanel === 'taskEdit'}
+        onClose={panels.closePanel}
+        task={panels.selectedTask}
         onSubmit={(taskId, input) =>
-          taskState.handleUpdateTask(taskId, input, (updatedTask) => {
-            if (updatedTask) setSelectedTask(updatedTask)
-            setOpenPanel('taskDetail')
-          })
+          taskState.handleUpdateTask(taskId, input, panels.handleTaskUpdated)
         }
         categoryOptions={taskState.taskCategoryOptions}
         isSubmitting={taskState.isSubmitting}
       />
 
       <ItemRegisterPanel
-        isOpen={openPanel === 'itemRegister'}
-        onClose={closePanel}
-        onSubmit={(input) => itemState.handleCreateItem(input, closePanel)}
+        isOpen={panels.openPanel === 'itemRegister'}
+        onClose={panels.closePanel}
+        onSubmit={(input) => itemState.handleCreateItem(input, panels.closePanel)}
         categoryOptions={itemState.itemCategoryOptions}
         isSubmitting={itemState.isSubmitting}
       />
 
       <ItemDetailPanel
-        isOpen={openPanel === 'itemDetail'}
-        onClose={closePanel}
-        item={selectedItem}
-        onEdit={() => setOpenPanel('itemEdit')}
-        onDelete={(itemId) => itemState.handleDeleteItem(itemId, closePanel)}
-        onConsume={(itemId) => itemState.handleConsumeItem(itemId, syncSelectedItem)}
+        isOpen={panels.openPanel === 'itemDetail'}
+        onClose={panels.closePanel}
+        item={panels.selectedItem}
+        onEdit={panels.openItemEdit}
+        onDelete={(itemId) => itemState.handleDeleteItem(itemId, panels.closePanel)}
+        onConsume={(itemId) => itemState.handleConsumeItem(itemId, panels.syncSelectedItem)}
         onRestock={(itemId, quantity = 1) =>
-          itemState.handleRestockItem(itemId, quantity, syncSelectedItem)
+          itemState.handleRestockItem(itemId, quantity, panels.syncSelectedItem)
         }
-        isBusy={Boolean(selectedItem && itemState.pendingItemIds.has(selectedItem.item_id))}
+        isBusy={Boolean(
+          panels.selectedItem && itemState.pendingItemIds.has(panels.selectedItem.item_id)
+        )}
       />
 
       <ItemEditPanel
-        isOpen={openPanel === 'itemEdit'}
-        onClose={closePanel}
-        item={selectedItem}
+        isOpen={panels.openPanel === 'itemEdit'}
+        onClose={panels.closePanel}
+        item={panels.selectedItem}
         onSubmit={(itemId, input) =>
-          itemState.handleUpdateItem(itemId, input, (updatedItem) => {
-            if (updatedItem) setSelectedItem(updatedItem)
-            setOpenPanel('itemDetail')
-          })
+          itemState.handleUpdateItem(itemId, input, panels.handleItemUpdated)
         }
         categoryOptions={itemState.itemCategoryOptions}
         isSubmitting={itemState.isSubmitting}
