@@ -508,3 +508,270 @@ def test_patch_me_settings_validation_and_japanese_error_messages(
         )
         assert res.status_code == 422, f"payload={payload} should be 422"
 
+    # 有効項目と不正項目を混在送信した場合は 422 となり、有効項目も部分反映されないこと
+    mixed_res = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"theme": "dark", "page_size": 99},
+    )
+    assert mixed_res.status_code == 422
+    me_after_mixed = client.get("/api/users/me", headers=user_a["headers"])
+    assert me_after_mixed.status_code == 200
+    assert me_after_mixed.json()["settings"]["theme"] == "light"
+    assert me_after_mixed.json()["settings"]["page_size"] == 20
+
+
+def test_users_endpoints_require_authentication_and_cors_allows_patch(client):
+    """全 /api/users/me* エンドポイントの未認証401と CORS PATCH 許可プリフライトを検証"""
+    assert client.get("/api/users/me").status_code == 401
+    assert client.patch("/api/users/me", json={"name": "無認証"}).status_code == 401
+    assert (
+        client.put(
+            "/api/users/me/password",
+            json={"current_password": "a", "new_password": "newpassword123"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.request("DELETE", "/api/users/me", json={"current_password": "a"}).status_code
+        == 401
+    )
+    assert client.patch("/api/users/me/settings", json={"theme": "dark"}).status_code == 401
+
+    preflight = client.options(
+        "/api/users/me",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "PATCH",
+        },
+    )
+    assert preflight.status_code == 200
+    allow_methods = preflight.headers.get("access-control-allow-methods", "")
+    assert "PATCH" in allow_methods
+
+
+def test_patch_me_edge_cases_boundaries_invalid_emails_and_relogin(
+    client, register_and_login
+):
+    """PATCH /api/users/me: 文字数境界(50/51)・制御文字・不正メール・email=null・メール変更後再ログインを検証"""
+    user = register_and_login("境界テスト", "boundary-old@example.com", "pass12345")
+
+    # ユーザー名 50文字は成功、51文字・空文字・改行入りは 422
+    name_50 = "あ" * 50
+    ok_50 = client.patch("/api/users/me", headers=user["headers"], json={"name": name_50})
+    assert ok_50.status_code == 200
+    assert ok_50.json()["name"] == name_50
+
+    for invalid_name in ["", "あ" * 51, "改行\nあり", "タブ\tあり"]:
+        res = client.patch("/api/users/me", headers=user["headers"], json={"name": invalid_name})
+        assert res.status_code == 422, f"name={invalid_name!r} should be 422"
+        assert "ユーザー名" in res.json()["detail"]
+
+    # メール null・空文字・形式不正はすべて 422
+    for invalid_email in [None, "", "   ", "no-at-sign.com", "a@nodomain", "a b@example.com"]:
+        res = client.patch(
+            "/api/users/me",
+            headers=user["headers"],
+            json={"email": invalid_email},
+        )
+        assert res.status_code == 422, f"email={invalid_email!r} should be 422"
+
+    # メール変更後も既存 JWT は失効せず有効維持、旧メールログイン不可・新メールログイン可能
+    changed = client.patch(
+        "/api/users/me",
+        headers=user["headers"],
+        json={"email": "boundary-new@example.com"},
+    )
+    assert changed.status_code == 200
+    assert client.get("/api/users/me", headers=user["headers"]).status_code == 200
+
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "boundary-old@example.com", "password": "pass12345"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "boundary-new@example.com", "password": "pass12345"},
+        ).status_code
+        == 200
+    )
+
+
+def test_put_me_password_edge_cases_and_multi_session_revocation(
+    client, db_session, register_and_login
+):
+    """PUT /api/users/me/password: 文字数/バイト数境界・失敗時非破壊・confirm省略・複数セッション同時失効を検証"""
+    user = register_and_login("多端末ユーザー", "multi-dev@example.com", "initpass123")
+    device1_headers = user["headers"]
+    user_id = user["user"]["user_id"]
+
+    # 別端末ログインで2つ目のトークンを発行
+    login_res = client.post(
+        "/api/auth/login",
+        json={"email": "multi-dev@example.com", "password": "initpass123"},
+    )
+    assert login_res.status_code == 200
+    device2_headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+    # 未使用リセットトークンを仕込む（失敗時に誤って無効化されないことを確認するため）
+    raw_reset = "preserve-on-failed-pw-change"
+    db_session.add(
+        PasswordResetToken(
+            user_id=user_id,
+            token_hash=hash_reset_token(raw_reset),
+            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10),
+        )
+    )
+    db_session.commit()
+
+    # 1) new_password 7文字・73バイト超・current_password 空文字は 422
+    for payload in [
+        {"current_password": "initpass123", "new_password": "short77"},
+        {"current_password": "initpass123", "new_password": "a" * 73},
+        {"current_password": "", "new_password": "validpass123"},
+    ]:
+        res = client.put("/api/users/me/password", headers=device1_headers, json=payload)
+        assert res.status_code == 422, f"payload={payload} should be 422"
+
+    # 2) current_password 73バイト超は bcrypt 例外(500)にならず 400 で拒否
+    long_cur_res = client.put(
+        "/api/users/me/password",
+        headers=device1_headers,
+        json={"current_password": "x" * 73, "new_password": "validpass123"},
+    )
+    assert long_cur_res.status_code == 400
+    assert long_cur_res.json()["detail"] == "現在のパスワードが正しくありません"
+
+    # 失敗後、token_version・既存両セッション・未使用リセットトークンがすべて無傷であること
+    db_user = db_session.query(User).filter(User.id == user_id).one()
+    assert db_user.token_version == 0
+    assert client.get("/api/users/me", headers=device1_headers).status_code == 200
+    assert client.get("/api/users/me", headers=device2_headers).status_code == 200
+    reset_rec = (
+        db_session.query(PasswordResetToken)
+        .filter(PasswordResetToken.token_hash == hash_reset_token(raw_reset))
+        .one()
+    )
+    assert reset_rec.used_at is None
+
+    # 3) new_password_confirm 省略でも正常変更でき、device1/device2 双方の旧トークンが即 401 失効
+    changed = client.put(
+        "/api/users/me/password",
+        headers=device1_headers,
+        json={"current_password": "initpass123", "new_password": "updatedpass123"},
+    )
+    assert changed.status_code == 200
+    new_headers = {"Authorization": f"Bearer {changed.json()['access_token']}"}
+
+    assert client.get("/api/users/me", headers=device1_headers).status_code == 401
+    assert client.get("/api/users/me", headers=device2_headers).status_code == 401
+    assert client.get("/api/users/me", headers=new_headers).status_code == 200
+
+
+def test_patch_me_settings_persists_across_relogin_and_isolates_users(
+    client, register_and_login
+):
+    """PATCH /api/users/me/settings: 再ログイン後の永続化および他ユーザー設定の独立性を検証"""
+    user_a = register_and_login("設定A", "persist-a@example.com", "pass12345")
+    user_b = register_and_login("設定B", "persist-b@example.com", "pass12345")
+
+    upd = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"living_environment": "ペットあり", "page_size": 50, "theme": "dark"},
+    )
+    assert upd.status_code == 200
+
+    # ユーザーA が再ログインして取得した新トークンでも更新設定が永続化されていること
+    relogin = client.post(
+        "/api/auth/login",
+        json={"email": "persist-a@example.com", "password": "pass12345"},
+    )
+    assert relogin.status_code == 200
+    relogin_headers = {"Authorization": f"Bearer {relogin.json()['access_token']}"}
+    me_a = client.get("/api/users/me", headers=relogin_headers)
+    assert me_a.status_code == 200
+    assert me_a.json()["settings"] == {
+        "living_environment": "ペットあり",
+        "page_size": 50,
+        "theme": "dark",
+    }
+
+    # ユーザーB の設定は既定値のまま影響を受けないこと
+    me_b = client.get("/api/users/me", headers=user_b["headers"])
+    assert me_b.status_code == 200
+    assert me_b.json()["settings"] == {
+        "living_environment": "一人暮らし",
+        "page_size": 20,
+        "theme": "light",
+    }
+
+
+def test_delete_me_edge_cases_validation_relogin_reregister_and_zero_children(
+    client, db_session, register_and_login
+):
+    """DELETE /api/users/me: 入力422・退会後ログイン不可＆同一メール再登録可・子データ0件ユーザーの退会を検証"""
+    user = register_and_login("退会エッジ", "re-register@example.com", "deletepass123")
+    user_id = user["user"]["user_id"]
+
+    # current_password 欠落・空文字は 422 で削除されないこと
+    for payload in [{}, {"current_password": ""}]:
+        res = client.request("DELETE", "/api/users/me", headers=user["headers"], json=payload)
+        assert res.status_code == 422
+    assert db_session.query(User).filter(User.id == user_id).first() is not None
+
+    # 正常退会
+    ok = client.request(
+        "DELETE",
+        "/api/users/me",
+        headers=user["headers"],
+        json={"current_password": "deletepass123"},
+    )
+    assert ok.status_code == 200
+
+    # 退会後は旧認証情報でログイン不可 (401)
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "re-register@example.com", "password": "deletepass123"},
+        ).status_code
+        == 401
+    )
+
+    # DB に残骸がないため同一メールアドレスで新規再登録できること
+    rereg = client.post(
+        "/api/auth/register",
+        json={
+            "name": "再登録ユーザー",
+            "email": "re-register@example.com",
+            "password": "newpass12345",
+            "password_confirm": "newpass12345",
+        },
+    )
+    assert rereg.status_code == 200
+
+    # 子データ0件（UserSetting すら未作成のレガシーユーザー）でもエラーなく退会できること
+    bare_user = User(
+        username="子なしレガシー",
+        email="bare-legacy@example.com",
+        password_hash=hash_password("barepass123"),
+    )
+    db_session.add(bare_user)
+    db_session.commit()
+    db_session.refresh(bare_user)
+    bare_token = create_access_token({"sub": str(bare_user.id), "tv": bare_user.token_version})
+
+    bare_del = client.request(
+        "DELETE",
+        "/api/users/me",
+        headers={"Authorization": f"Bearer {bare_token}"},
+        json={"current_password": "barepass123"},
+    )
+    assert bare_del.status_code == 200
+    assert db_session.query(User).filter(User.id == bare_user.id).first() is None
+
+
