@@ -10,6 +10,7 @@ const API_BASE_URL = (
 const TOKEN_KEY = 'visualin_access_token'
 const USER_NAME_KEY = 'visualin_user_name'
 const THEME_KEY = 'visualin_theme'
+const LEGACY_LIVING_ENV_KEY = 'visualin_living_environment'
 const AUTH_NOTICE_KEY = 'visualin_auth_notice'
 let isRedirectingToLogin = false
 
@@ -46,6 +47,7 @@ export function clearToken() {
   try {
     localStorage.removeItem(USER_NAME_KEY)
     localStorage.removeItem(THEME_KEY)
+    localStorage.removeItem(LEGACY_LIVING_ENV_KEY)
   } catch {
     // localStorage が利用できない環境では無視する
   }

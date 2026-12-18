@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom'
+
 /**
  * 今日の日付を日本語表記（例: 2026年12月18日(金)）に整形する
  * @returns {string}
@@ -46,8 +48,12 @@ function HomeHeader({
         </div>
         <div className="header-actions">
           {userName ? <span className="header-user">{userName} さん</span> : null}
+          <Link to="/settings" className="header-settings-link">
+            ⚙ 設定
+          </Link>
           <a
             href="#"
+            className="header-logout-link"
             onClick={(e) => {
               e.preventDefault()
               onLogout()

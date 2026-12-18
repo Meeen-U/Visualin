@@ -1,9 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost, apiPut, apiDelete } from '../api/client'
 
 export const TASK_PAGE_SIZE = 20
 
-function useTasks({ showToast, showConfirm }) {
+function resolvePageSize(rawPageSize) {
+    const parsed = Number(rawPageSize)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : TASK_PAGE_SIZE
+}
+
+function useTasks({ showToast, showConfirm, pageSize = TASK_PAGE_SIZE }) {
+    const resolvedPageSize = resolvePageSize(pageSize)
     const [tasks, setTasks] = useState([])
     const [categoryFilter, setCategoryFilter] = useState('')
     const [dueFilter, setDueFilter] = useState('')
@@ -17,6 +23,9 @@ function useTasks({ showToast, showConfirm }) {
     const isSubmittingRef = useRef(false)
     const pendingTaskIdsRef = useRef(new Set())
     const loadSeqRef = useRef(0)
+    const hasLoadedRef = useRef(false)
+    const prevPageSizeRef = useRef(resolvedPageSize)
+    const loadTasksRef = useRef(null)
 
     function addPendingTaskId(taskId) {
         pendingTaskIdsRef.current.add(taskId)
@@ -30,13 +39,15 @@ function useTasks({ showToast, showConfirm }) {
 
     async function loadTasks({
         nextPage = page,
+        nextPageSize = resolvedPageSize,
         nextCategory = categoryFilter,
         nextDueFilter = dueFilter,
         nextSearchQuery = searchQuery,
     } = {}) {
+        const effectivePageSize = resolvePageSize(nextPageSize)
         const params = new URLSearchParams({
             page: String(nextPage),
-            page_size: String(TASK_PAGE_SIZE),
+            page_size: String(effectivePageSize),
         })
         if (nextCategory) {
             params.set('category', nextCategory)
@@ -51,14 +62,16 @@ function useTasks({ showToast, showConfirm }) {
             params.set('q', trimmedQuery)
         }
 
+        hasLoadedRef.current = true
         const seq = ++loadSeqRef.current
         const data = await apiGet(`/api/tasks?${params.toString()}`)
         if (seq !== loadSeqRef.current) return
 
         if (data.tasks.length === 0 && data.page > 1 && data.total > 0) {
-            const lastPage = Math.max(1, Math.ceil(data.total / TASK_PAGE_SIZE))
+            const lastPage = Math.max(1, Math.ceil(data.total / effectivePageSize))
             return loadTasks({
                 nextPage: lastPage,
+                nextPageSize: effectivePageSize,
                 nextCategory,
                 nextDueFilter,
                 nextSearchQuery,
@@ -70,6 +83,23 @@ function useTasks({ showToast, showConfirm }) {
         setPage(data.total === 0 ? 1 : data.page)
         setTaskCategoryOptions(data.categories || [])
     }
+
+    useEffect(() => {
+        loadTasksRef.current = loadTasks
+    })
+
+    useEffect(() => {
+        if (prevPageSizeRef.current === resolvedPageSize) return
+        prevPageSizeRef.current = resolvedPageSize
+        if (!hasLoadedRef.current) return
+
+        loadTasksRef.current({
+            nextPage: 1,
+            nextPageSize: resolvedPageSize,
+        }).catch((err) => {
+            showToast(err.message)
+        })
+    }, [resolvedPageSize, showToast])
 
     async function handleCategoryFilterChange(value) {
         setCategoryFilter(value)
@@ -211,7 +241,7 @@ function useTasks({ showToast, showConfirm }) {
         dueFilter,
         searchQuery,
         page,
-        pageSize: TASK_PAGE_SIZE,
+        pageSize: resolvedPageSize,
         total,
         isSubmitting,
         pendingTaskIds,

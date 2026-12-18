@@ -1,10 +1,16 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiGet, apiPost, apiPut, apiDelete } from '../api/client'
 
 // 消耗品の一覧取得・CRUD・絞り込みをまとめたカスタムフック
 export const ITEM_PAGE_SIZE = 20
 
-function useItems({ showToast, showConfirm }) {
+function resolvePageSize(rawPageSize) {
+    const parsed = Number(rawPageSize)
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : ITEM_PAGE_SIZE
+}
+
+function useItems({ showToast, showConfirm, pageSize = ITEM_PAGE_SIZE }) {
+    const resolvedPageSize = resolvePageSize(pageSize)
     const [items, setItems] = useState([])
     const [categoryFilter, setCategoryFilter] = useState('')
     const [alertOnly, setAlertOnly] = useState(false)
@@ -19,6 +25,9 @@ function useItems({ showToast, showConfirm }) {
     const isSubmittingRef = useRef(false)
     const pendingItemIdsRef = useRef(new Set())
     const loadSeqRef = useRef(0)
+    const hasLoadedRef = useRef(false)
+    const prevPageSizeRef = useRef(resolvedPageSize)
+    const loadItemsRef = useRef(null)
 
     function addPendingItemId(itemId) {
         pendingItemIdsRef.current.add(itemId)
@@ -32,13 +41,15 @@ function useItems({ showToast, showConfirm }) {
 
     async function loadItems({
         nextPage = page,
+        nextPageSize = resolvedPageSize,
         nextCategory = categoryFilter,
         nextAlertOnly = alertOnly,
         nextSearchQuery = searchQuery,
     } = {}) {
+        const effectivePageSize = resolvePageSize(nextPageSize)
         const params = new URLSearchParams({
             page: String(nextPage),
-            page_size: String(ITEM_PAGE_SIZE),
+            page_size: String(effectivePageSize),
         })
         if (nextCategory) {
             params.set('category', nextCategory)
@@ -51,14 +62,16 @@ function useItems({ showToast, showConfirm }) {
             params.set('q', trimmedQuery)
         }
 
+        hasLoadedRef.current = true
         const seq = ++loadSeqRef.current
         const data = await apiGet(`/api/items?${params.toString()}`)
         if (seq !== loadSeqRef.current) return
 
         if (data.items.length === 0 && data.page > 1 && data.total > 0) {
-            const lastPage = Math.max(1, Math.ceil(data.total / ITEM_PAGE_SIZE))
+            const lastPage = Math.max(1, Math.ceil(data.total / effectivePageSize))
             return loadItems({
                 nextPage: lastPage,
+                nextPageSize: effectivePageSize,
                 nextCategory,
                 nextAlertOnly,
                 nextSearchQuery,
@@ -71,6 +84,23 @@ function useItems({ showToast, showConfirm }) {
         setItemCategoryOptions(data.categories || [])
         setAlertCount(data.alert_count ?? 0)
     }
+
+    useEffect(() => {
+        loadItemsRef.current = loadItems
+    })
+
+    useEffect(() => {
+        if (prevPageSizeRef.current === resolvedPageSize) return
+        prevPageSizeRef.current = resolvedPageSize
+        if (!hasLoadedRef.current) return
+
+        loadItemsRef.current({
+            nextPage: 1,
+            nextPageSize: resolvedPageSize,
+        }).catch((err) => {
+            showToast(err.message)
+        })
+    }, [resolvedPageSize, showToast])
 
     async function handleCategoryFilterChange(value) {
         setCategoryFilter(value)
@@ -235,7 +265,7 @@ function useItems({ showToast, showConfirm }) {
         searchQuery,
         alertCount,
         page,
-        pageSize: ITEM_PAGE_SIZE,
+        pageSize: resolvedPageSize,
         total,
         isSubmitting,
         pendingItemIds,

@@ -3,7 +3,6 @@ import { apiPost } from '../api/client'
 
 export const AI_TASK_NAME_MAX_LENGTH = 100
 
-const LIVING_ENV_STORAGE_KEY = 'visualin_living_environment'
 const LIVING_ENV_OPTIONS = ['一人暮らし', 'ファミリー世帯', 'ペットあり']
 
 function getCurrentSeason() {
@@ -14,16 +13,8 @@ function getCurrentSeason() {
     return '冬'
 }
 
-function getInitialLivingEnvironment() {
-    try {
-        const saved = localStorage.getItem(LIVING_ENV_STORAGE_KEY)
-        if (saved && LIVING_ENV_OPTIONS.includes(saved)) {
-            return saved
-        }
-    } catch {
-        // localStorageが利用できない環境ではデフォルト値を使う
-    }
-    return LIVING_ENV_OPTIONS[0]
+function normalizeLivingEnvironment(value) {
+    return LIVING_ENV_OPTIONS.includes(value) ? value : LIVING_ENV_OPTIONS[0]
 }
 
 function sanitizeSingleLineInput(raw) {
@@ -39,7 +30,7 @@ function sanitizeSingleLineInput(raw) {
 
 // AIチャットのカスタムフック
 
-function useAiChat({ onRegisterTask }) {
+function useAiChat({ onRegisterTask, defaultLivingEnvironment, userId = null }) {
     const [chatMessages, setChatMessages] = useState([
         { id: 0, role: 'ai', text: 'アシスタントAIです。' },
     ])
@@ -47,7 +38,14 @@ function useAiChat({ onRegisterTask }) {
     const [isAiLoading, setIsAiLoading] = useState(false)
     const [showSeasonForm, setShowSeasonForm] = useState(false)
     const [season, setSeason] = useState(getCurrentSeason)
-    const [livingEnvironment, setLivingEnvironment] = useState(getInitialLivingEnvironment)
+
+    const normalizedDefaultLivingEnv = normalizeLivingEnvironment(defaultLivingEnvironment)
+    const livingEnvBaseKey = `${userId ?? ''}:${normalizedDefaultLivingEnv}`
+    const [livingEnvOverride, setLivingEnvOverride] = useState(null)
+    const livingEnvironment =
+        livingEnvOverride?.baseKey === livingEnvBaseKey
+            ? livingEnvOverride.value
+            : normalizedDefaultLivingEnv
 
     const chatAreaRef = useRef(null)
     const chatInputRef = useRef(null)
@@ -135,12 +133,10 @@ function useAiChat({ onRegisterTask }) {
     }
 
     function updateLivingEnvironment(value) {
-        setLivingEnvironment(value)
-        try {
-            localStorage.setItem(LIVING_ENV_STORAGE_KEY, value)
-        } catch {
-            // localStorageが利用できない環境では保存をスキップ
-        }
+        setLivingEnvOverride({
+            baseKey: livingEnvBaseKey,
+            value: normalizeLivingEnvironment(value),
+        })
     }
 
     function clearChat() {
