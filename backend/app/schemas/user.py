@@ -1,8 +1,8 @@
 from typing import Optional
-from pydantic import BaseModel, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
-from app.schemas.validators import PasswordStr, UsernameStr
+from app.schemas.validators import PasswordStr, UsernameStr, reject_explicit_null
 
 
 class UserRegister(BaseModel):
@@ -30,12 +30,11 @@ class UserLogin(BaseModel):
 
 class UserResponse(BaseModel):
     """クライアントに返すユーザ情報（パスワードは含めない）"""
+    model_config = ConfigDict(from_attributes=True)
+
     user_id: int
     name: str
     email: EmailStr
-
-    class Config:
-        from_attributes = True
 
 
 class RegisterResponse(BaseModel):
@@ -91,4 +90,68 @@ class PasswordResetConfirmRequest(BaseModel):
 
 class PasswordResetResponse(BaseModel):
     """パスワードリセット申請・再設定時のレスポンス"""
+    message: str
+
+
+class UserSettingsResponse(BaseModel):
+    """ユーザー設定レスポンス"""
+    model_config = ConfigDict(from_attributes=True)
+
+    living_environment: str
+    page_size: int
+    theme: str
+
+
+class UserMeResponse(BaseModel):
+    """ログイン中ユーザーのプロフィール・設定レスポンス"""
+    user_id: int
+    name: str
+    email: EmailStr
+    settings: UserSettingsResponse
+
+
+class UserProfileUpdate(BaseModel):
+    """プロフィール更新リクエスト"""
+    name: Optional[UsernameStr] = None
+    email: Optional[EmailStr] = None
+
+    @field_validator("name", "email", mode="before")
+    @classmethod
+    def _prevent_explicit_null(cls, v: object) -> object:
+        return reject_explicit_null(v)
+
+
+class PasswordChangeRequest(BaseModel):
+    """ログイン中ユーザーのパスワード変更リクエスト"""
+    current_password: str = Field(min_length=1)
+    new_password: PasswordStr
+    new_password_confirm: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_password_match(self) -> "PasswordChangeRequest":
+        if (
+            self.new_password_confirm is not None
+            and self.new_password != self.new_password_confirm
+        ):
+            raise PydanticCustomError(
+                "password_mismatch",
+                "新しいパスワードが一致しません",
+            )
+        return self
+
+
+class PasswordChangeResponse(BaseModel):
+    """パスワード変更成功時のレスポンス"""
+    message: str
+    access_token: str
+    token_type: str = "bearer"
+
+
+class AccountDeleteRequest(BaseModel):
+    """アカウント削除（退会）リクエスト"""
+    current_password: str = Field(min_length=1)
+
+
+class AccountDeleteResponse(BaseModel):
+    """アカウント削除（退会）レスポンス"""
     message: str

@@ -25,12 +25,14 @@ _FIELD_LABELS: dict[str, tuple[str, str]] = {
     "is_alert": ("アラート絞り込み", ""),
     "password": ("パスワード", ""),
     "password_confirm": ("確認用パスワード", ""),
+    "current_password": ("現在のパスワード", ""),
     "new_password": ("新しいパスワード", ""),
-    "new_password_confirm": ("確認用の新しいパスワード", ""),
+    "new_password_confirm": ("新しいパスワード（確認用）", ""),
     "token": ("リセットトークン", ""),
     "task_name": ("相談する家事の内容", ""),
     "season": ("季節", ""),
     "living_environment": ("住環境", ""),
+    "theme": ("テーマ", ""),
     "task_id": ("タスクID", ""),
     "item_id": ("消耗品ID", ""),
 }
@@ -47,7 +49,7 @@ def _parse_error_loc(err: dict) -> tuple[str, Optional[str]]:
 def _resolve_field_label(field: str, path: str) -> tuple[str, str]:
     """エンドポイントのパスも考慮してフィールドの日本語ラベルと単位を返す"""
     if field == "name":
-        if path.startswith("/api/auth"):
+        if path.startswith(("/api/auth", "/api/users")):
             return ("ユーザー名", "")
         return ("消耗品の名前", "")
     return _FIELD_LABELS.get(field, (f"「{field}」", ""))
