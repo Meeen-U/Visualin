@@ -15,7 +15,7 @@ from app.error_handlers import (  # noqa: E402
     format_validation_error as _format_validation_error,  # noqa: F401
     validation_exception_handler,
 )
-from app.routers import auth, tasks, items, ai  # noqa: E402
+from app.routers import auth, tasks, items, ai, users  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -51,12 +51,13 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_get_cors_origins(),
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
     expose_headers=["Retry-After"],
 )
 
 app.include_router(auth.router)
+app.include_router(users.router)
 app.include_router(tasks.router)
 app.include_router(items.router)
 app.include_router(ai.router)
