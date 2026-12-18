@@ -334,3 +334,177 @@ def test_delete_me_cascades_all_six_child_tables_and_preserves_other_users(
     assert client.get("/api/users/me", headers=victim["headers"]).status_code == 401
     # 残存ユーザーは引き続き正常動作すること
     assert client.get("/api/users/me", headers=survivor["headers"]).status_code == 200
+
+
+def test_patch_me_settings_partial_update_and_legacy_auto_create(
+    client, db_session, register_and_login
+):
+    """PATCH /api/users/me/settings: 部分更新・全許可値・空オブジェクト維持・未作成設定自動生成を検証"""
+    # 未認証は 401
+    assert client.patch("/api/users/me/settings", json={"theme": "dark"}).status_code == 401
+
+    user_a = register_and_login("設定変更太郎", "settings-patch@example.com")
+
+    # 単一項目更新（living_environment のみ）→ page_size / theme は既定値維持
+    r1 = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"living_environment": "ファミリー世帯"},
+    )
+    assert r1.status_code == 200
+    assert r1.json() == {
+        "living_environment": "ファミリー世帯",
+        "page_size": 20,
+        "theme": "light",
+    }
+
+    # 単一項目更新（page_size のみ）→ 他項目維持
+    r2 = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"page_size": 50},
+    )
+    assert r2.status_code == 200
+    assert r2.json() == {
+        "living_environment": "ファミリー世帯",
+        "page_size": 50,
+        "theme": "light",
+    }
+
+    # 単一項目更新（theme のみ）→ 他項目維持
+    r3 = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"theme": "dark"},
+    )
+    assert r3.status_code == 200
+    assert r3.json() == {
+        "living_environment": "ファミリー世帯",
+        "page_size": 50,
+        "theme": "dark",
+    }
+
+    # GET /api/users/me にも反映されていること
+    me_res = client.get("/api/users/me", headers=user_a["headers"])
+    assert me_res.status_code == 200
+    assert me_res.json()["settings"] == {
+        "living_environment": "ファミリー世帯",
+        "page_size": 50,
+        "theme": "dark",
+    }
+
+    # 複数項目同時更新（ペットあり / 10 / light）
+    r4 = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"living_environment": "ペットあり", "page_size": 10, "theme": "light"},
+    )
+    assert r4.status_code == 200
+    assert r4.json() == {
+        "living_environment": "ペットあり",
+        "page_size": 10,
+        "theme": "light",
+    }
+
+    # 空オブジェクト送信は現状維持で 200
+    r_empty = client.patch("/api/users/me/settings", headers=user_a["headers"], json={})
+    assert r_empty.status_code == 200
+    assert r_empty.json() == {
+        "living_environment": "ペットあり",
+        "page_size": 10,
+        "theme": "light",
+    }
+
+    # 設定未作成の既存ユーザーに対しても安全に自動作成して更新できること
+    legacy_user = User(
+        username="設定未作成ユーザー",
+        email="legacy-settings@example.com",
+        password_hash=hash_password("pass12345"),
+    )
+    db_session.add(legacy_user)
+    db_session.commit()
+    db_session.refresh(legacy_user)
+    legacy_token = create_access_token(
+        {"sub": str(legacy_user.id), "tv": legacy_user.token_version}
+    )
+
+    r_legacy = client.patch(
+        "/api/users/me/settings",
+        headers={"Authorization": f"Bearer {legacy_token}"},
+        json={"theme": "dark"},
+    )
+    assert r_legacy.status_code == 200
+    assert r_legacy.json() == {
+        "living_environment": "一人暮らし",
+        "page_size": 20,
+        "theme": "dark",
+    }
+
+
+def test_patch_me_settings_validation_and_japanese_error_messages(
+    client, register_and_login
+):
+    """PATCH /api/users/me/settings: 明示null・許可値外・不正型を422拒否し日本語メッセージを返すこと"""
+    user_a = register_and_login("設定検証太郎", "settings-val@example.com")
+
+    # 明示 null は各フィールドとも 422
+    for field, expected_label in [
+        ("living_environment", "住環境"),
+        ("page_size", "表示件数"),
+        ("theme", "テーマ"),
+    ]:
+        res = client.patch(
+            "/api/users/me/settings",
+            headers=user_a["headers"],
+            json={field: None},
+        )
+        assert res.status_code == 422, f"{field}=None should be 422"
+        assert expected_label in res.json()["detail"]
+
+    # 許可値外は 422 ＋ 日本語ラベルと許可値案内を含むこと
+    res_env = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"living_environment": "シェアハウス"},
+    )
+    assert res_env.status_code == 422
+    assert "住環境" in res_env.json()["detail"]
+    assert "一人暮らし" in res_env.json()["detail"]
+
+    res_size = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"page_size": 15},
+    )
+    assert res_size.status_code == 422
+    assert "表示件数" in res_size.json()["detail"]
+    assert "10 / 20 / 50" in res_size.json()["detail"]
+
+    res_theme = client.patch(
+        "/api/users/me/settings",
+        headers=user_a["headers"],
+        json={"theme": "sepia"},
+    )
+    assert res_theme.status_code == 422
+    assert "テーマ" in res_theme.json()["detail"]
+    assert "light / dark" in res_theme.json()["detail"]
+
+    # 不正型（bool・文字列数値・浮動小数・前後空白付き・非文字列）もすべて 422
+    invalid_payloads = [
+        {"page_size": True},
+        {"page_size": False},
+        {"page_size": "20"},
+        {"page_size": 20.0},
+        {"living_environment": " 一人暮らし "},
+        {"living_environment": 123},
+        {"theme": 123},
+        {"theme": ["dark"]},
+    ]
+    for payload in invalid_payloads:
+        res = client.patch(
+            "/api/users/me/settings",
+            headers=user_a["headers"],
+            json=payload,
+        )
+        assert res.status_code == 422, f"payload={payload} should be 422"
+

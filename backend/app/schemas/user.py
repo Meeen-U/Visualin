@@ -1,8 +1,12 @@
-from typing import Optional
+from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.schemas.validators import PasswordStr, UsernameStr, reject_explicit_null
+
+LivingEnvironmentLiteral = Literal["一人暮らし", "ファミリー世帯", "ペットあり"]
+PageSizeLiteral = Literal[10, 20, 50]
+ThemeLiteral = Literal["light", "dark"]
 
 
 class UserRegister(BaseModel):
@@ -100,6 +104,26 @@ class UserSettingsResponse(BaseModel):
     living_environment: str
     page_size: int
     theme: str
+
+
+class UserSettingsUpdate(BaseModel):
+    """ユーザー設定の部分更新リクエスト"""
+    living_environment: Optional[LivingEnvironmentLiteral] = None
+    page_size: Optional[PageSizeLiteral] = None
+    theme: Optional[ThemeLiteral] = None
+
+    @field_validator("living_environment", "theme", mode="before")
+    @classmethod
+    def _prevent_explicit_null_str_fields(cls, v: object) -> object:
+        return reject_explicit_null(v)
+
+    @field_validator("page_size", mode="before")
+    @classmethod
+    def _validate_page_size_strict_int(cls, v: object) -> object:
+        reject_explicit_null(v)
+        if isinstance(v, bool) or not isinstance(v, int):
+            raise PydanticCustomError("int_type", "整数を入力してください")
+        return v
 
 
 class UserMeResponse(BaseModel):
