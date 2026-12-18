@@ -7,6 +7,7 @@ from app.database import get_db
 from app.mailer import send_password_reset_email
 from app.models.password_reset_token import PasswordResetToken
 from app.models.user import User
+from app.models.user_setting import UserSetting
 from app.schemas.user import (
     UserRegister,
     UserLogin,
@@ -54,12 +55,15 @@ def register(user_in: UserRegister, db: Session = Depends(get_db)):
         username=user_in.name,
         email=user_in.email,
         password_hash=hash_password(user_in.password),
+        settings=UserSetting(),
     )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
 
-    access_token = create_access_token(data={"sub": str(new_user.id)})
+    access_token = create_access_token(
+        data={"sub": str(new_user.id), "tv": new_user.token_version}
+    )
 
     return RegisterResponse(
         message="アカウントの登録が完了しました",
@@ -82,7 +86,9 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
             detail="メールアドレスまたはパスワードが正しくありません",
         )
     
-    access_token = create_access_token(data={"sub": str(user.id)})
+    access_token = create_access_token(
+        data={"sub": str(user.id), "tv": user.token_version}
+    )
 
     return LoginResponse(
         message="ログインに成功しました",
@@ -182,6 +188,7 @@ def confirm_password_reset(
         )
 
     user.password_hash = hash_password(request.new_password)
+    user.token_version = (user.token_version or 0) + 1
 
     # 使用したトークンおよび同一ユーザーの残存未使用トークンをすべて無効化
     (
