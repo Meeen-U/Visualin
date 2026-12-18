@@ -1,8 +1,9 @@
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
-from app.models import User, UserSetting
+from app.models import PasswordResetToken, User, UserSetting
 from app.routers import auth as auth_router
-from app.security import create_access_token, decode_access_token
+from app.security import create_access_token, decode_access_token, hash_reset_token
 
 
 def test_register_creates_default_user_setting_and_embeds_tv_in_jwt(client, db_session):
@@ -167,3 +168,95 @@ def test_get_current_user_rejects_missing_invalid_type_and_mismatched_tv(
     valid_v1_token = create_access_token({"sub": str(user_id), "tv": 1})
     ok_res = client.get("/api/tasks", headers={"Authorization": f"Bearer {valid_v1_token}"})
     assert ok_res.status_code == 200
+
+
+def test_password_reset_http_privacy_expired_reused_and_validation(
+    client, db_session, register_and_login
+):
+    """HTTP統合: 未登録メール秘匿性・期限切れ/使用済み/不正トークンの同一400拒否・confirmバリデーションを検証"""
+    registered = register_and_login("リセット統合太郎", "reset-http@example.com", "oldpass123")
+    user_id = registered["user"]["user_id"]
+    old_headers = registered["headers"]
+
+    sent_calls: list[tuple[str, str, int]] = []
+
+    def fake_send(to_email, raw_token, expire_minutes):
+        sent_calls.append((to_email, raw_token, expire_minutes))
+
+    with patch.object(auth_router, "send_password_reset_email", side_effect=fake_send):
+        res_reg = client.post(
+            "/api/auth/password-reset/request",
+            json={"email": "reset-http@example.com"},
+        )
+        res_unreg = client.post(
+            "/api/auth/password-reset/request",
+            json={"email": "does-not-exist@example.com"},
+        )
+
+    assert res_reg.status_code == 200
+    assert res_unreg.status_code == 200
+    assert res_reg.json() == res_unreg.json()
+    # 登録済みメールにのみ送信されること
+    assert len(sent_calls) == 1
+    assert sent_calls[0][0] == "reset-http@example.com"
+    valid_raw_token = sent_calls[0][1]
+
+    # confirm の入力バリデーション（短すぎるパスワード・確認不一致 → 422）
+    assert (
+        client.post(
+            "/api/auth/password-reset/confirm",
+            json={"token": valid_raw_token, "new_password": "short77"},
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/auth/password-reset/confirm",
+            json={
+                "token": valid_raw_token,
+                "new_password": "newpassword123",
+                "new_password_confirm": "mismatch123",
+            },
+        ).status_code
+        == 422
+    )
+
+    # 期限切れトークンと不正トークンは同一 400・同一メッセージで拒否され、既存 JWT は有効維持
+    expired_raw = "expired-http-reset-token"
+    db_session.add(
+        PasswordResetToken(
+            user_id=user_id,
+            token_hash=hash_reset_token(expired_raw),
+            expires_at=datetime.now(timezone.utc) - timedelta(seconds=10),
+        )
+    )
+    db_session.commit()
+
+    res_expired = client.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": expired_raw, "new_password": "newpassword123"},
+    )
+    res_invalid = client.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": "completely-invalid-token", "new_password": "newpassword123"},
+    )
+    assert res_expired.status_code == 400
+    assert res_invalid.status_code == 400
+    assert res_expired.json()["detail"] == res_invalid.json()["detail"]
+    assert client.get("/api/users/me", headers=old_headers).status_code == 200
+
+    # 有効トークンで確定成功 → 旧 JWT 即 401 失効、同一トークン再利用は同一 400 で拒否
+    res_ok = client.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": valid_raw_token, "new_password": "newpassword123"},
+    )
+    assert res_ok.status_code == 200
+    assert client.get("/api/users/me", headers=old_headers).status_code == 401
+
+    res_reuse = client.post(
+        "/api/auth/password-reset/confirm",
+        json={"token": valid_raw_token, "new_password": "anotherpass123"},
+    )
+    assert res_reuse.status_code == 400
+    assert res_reuse.json()["detail"] == res_invalid.json()["detail"]
+
