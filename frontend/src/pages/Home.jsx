@@ -8,15 +8,10 @@ import useItems from '../hooks/useItems'
 import useAiChat from '../hooks/useAiChat'
 import useHomePanels from '../hooks/useHomePanels'
 import HomeHeader from '../components/home/HomeHeader'
+import HomePanels from '../components/home/HomePanels'
 import TaskColumn from '../components/home/TaskColumn'
 import ItemColumn from '../components/home/ItemColumn'
 import AiChatColumn from '../components/home/AiChatColumn'
-import TaskRegisterPanel from '../components/panels/TaskRegisterPanel'
-import TaskDetailPanel from '../components/panels/TaskDetailPanel'
-import TaskEditPanel from '../components/panels/TaskEditPanel'
-import ItemRegisterPanel from '../components/panels/ItemRegisterPanel'
-import ItemDetailPanel from '../components/panels/ItemDetailPanel'
-import ItemEditPanel from '../components/panels/ItemEditPanel'
 
 function Home() {
   const navigate = useNavigate()
@@ -68,6 +63,12 @@ function Home() {
       clearToken()
       navigate('/login')
     }
+  }
+
+  function handleBreakdownTask(taskTitle) {
+    panels.closePanel()
+    setActiveTab('chat')
+    aiChat.prefillChatInput(taskTitle)
   }
 
   const userName = getUserName()
@@ -155,78 +156,11 @@ function Home() {
         )}
       </div>
 
-      <TaskRegisterPanel
-        isOpen={panels.openPanel === 'taskRegister'}
-        onClose={panels.closePanel}
-        onSubmit={(input) => taskState.handleCreateTask(input, panels.closePanel)}
-        categoryOptions={taskState.taskCategoryOptions}
-        initialValues={panels.taskInitialValues}
-        isSubmitting={taskState.isSubmitting}
-      />
-
-      <TaskDetailPanel
-        isOpen={panels.openPanel === 'taskDetail'}
-        onClose={panels.closePanel}
-        task={panels.selectedTask}
-        onEdit={panels.openTaskEdit}
-        onDelete={(taskId) => taskState.handleDeleteTask(taskId, panels.closePanel)}
-        onComplete={async (taskId) => {
-          const ok = await taskState.handleCompleteTask(taskId, panels.syncSelectedTask)
-          if (ok) panels.closePanel()
-        }}
-        onBreakdown={(taskTitle) => {
-          panels.closePanel()
-          setActiveTab('chat')
-          aiChat.prefillChatInput(taskTitle)
-        }}
-        isBusy={Boolean(
-          panels.selectedTask && taskState.pendingTaskIds.has(panels.selectedTask.task_id)
-        )}
-      />
-
-      <TaskEditPanel
-        isOpen={panels.openPanel === 'taskEdit'}
-        onClose={panels.closePanel}
-        task={panels.selectedTask}
-        onSubmit={(taskId, input) =>
-          taskState.handleUpdateTask(taskId, input, panels.handleTaskUpdated)
-        }
-        categoryOptions={taskState.taskCategoryOptions}
-        isSubmitting={taskState.isSubmitting}
-      />
-
-      <ItemRegisterPanel
-        isOpen={panels.openPanel === 'itemRegister'}
-        onClose={panels.closePanel}
-        onSubmit={(input) => itemState.handleCreateItem(input, panels.closePanel)}
-        categoryOptions={itemState.itemCategoryOptions}
-        isSubmitting={itemState.isSubmitting}
-      />
-
-      <ItemDetailPanel
-        isOpen={panels.openPanel === 'itemDetail'}
-        onClose={panels.closePanel}
-        item={panels.selectedItem}
-        onEdit={panels.openItemEdit}
-        onDelete={(itemId) => itemState.handleDeleteItem(itemId, panels.closePanel)}
-        onConsume={(itemId) => itemState.handleConsumeItem(itemId, panels.syncSelectedItem)}
-        onRestock={(itemId, quantity = 1) =>
-          itemState.handleRestockItem(itemId, quantity, panels.syncSelectedItem)
-        }
-        isBusy={Boolean(
-          panels.selectedItem && itemState.pendingItemIds.has(panels.selectedItem.item_id)
-        )}
-      />
-
-      <ItemEditPanel
-        isOpen={panels.openPanel === 'itemEdit'}
-        onClose={panels.closePanel}
-        item={panels.selectedItem}
-        onSubmit={(itemId, input) =>
-          itemState.handleUpdateItem(itemId, input, panels.handleItemUpdated)
-        }
-        categoryOptions={itemState.itemCategoryOptions}
-        isSubmitting={itemState.isSubmitting}
+      <HomePanels
+        panels={panels}
+        taskState={taskState}
+        itemState={itemState}
+        onBreakdownTask={handleBreakdownTask}
       />
     </div>
   )
