@@ -9,6 +9,7 @@ const API_BASE_URL = (
  */
 const TOKEN_KEY = 'visualin_access_token'
 const USER_NAME_KEY = 'visualin_user_name'
+const THEME_KEY = 'visualin_theme'
 const AUTH_NOTICE_KEY = 'visualin_auth_notice'
 let isRedirectingToLogin = false
 
@@ -44,6 +45,7 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
   try {
     localStorage.removeItem(USER_NAME_KEY)
+    localStorage.removeItem(THEME_KEY)
   } catch {
     // localStorage が利用できない環境では無視する
   }
@@ -240,6 +242,16 @@ export function apiPut(path, body) {
   })
 }
 
-export function apiDelete(path) {
-  return apiFetch(path, { method: 'DELETE' })
+export function apiPatch(path, body) {
+  return apiFetch(path, {
+    method: 'PATCH',
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
+}
+
+export function apiDelete(path, body) {
+  return apiFetch(path, {
+    method: 'DELETE',
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  })
 }

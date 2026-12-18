@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom'
 import Header from '../components/Header'
 import PasswordInput from '../components/PasswordInput'
 import { apiPost, saveToken, saveUserName } from '../api/client'
+import { useUser } from '../contexts/useUser'
 import {
   PASSWORD_MIN_LENGTH,
   USERNAME_MAX_LENGTH,
@@ -13,6 +14,7 @@ import {
 
 function Register() {
   const navigate = useNavigate()
+  const { clearUser, refreshUser } = useUser()
 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -61,8 +63,10 @@ function Register() {
         password,
         password_confirm: passwordConfirm,
       })
+      clearUser()
       saveToken(data.access_token)
       saveUserName(data.user?.name || trimmedName)
+      await refreshUser().catch(() => null)
       navigate('/register-complete')
     } catch (err) {
       setErrorMessage(err.message)

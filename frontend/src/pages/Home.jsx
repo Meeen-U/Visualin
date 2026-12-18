@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { apiPost, clearToken, getUserName } from '../api/client'
 import { useToast } from '../contexts/useToast'
 import { useConfirm } from '../contexts/useConfirm'
+import { useUser } from '../contexts/useUser'
 import useTasks from '../hooks/useTasks'
 import useItems from '../hooks/useItems'
 import useAiChat from '../hooks/useAiChat'
@@ -15,6 +16,7 @@ function Home() {
   const navigate = useNavigate()
   const showToast = useToast()
   const showConfirm = useConfirm()
+  const { user, clearUser } = useUser()
 
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
@@ -59,6 +61,7 @@ function Home() {
       // ログアウトAPI失敗時もトークン破棄を行う
     } finally {
       clearToken()
+      clearUser()
       navigate('/login')
     }
   }
@@ -69,7 +72,7 @@ function Home() {
     aiChat.prefillChatInput(taskTitle)
   }
 
-  const userName = getUserName()
+  const userName = user?.name || getUserName()
 
   return (
     <div className="container">

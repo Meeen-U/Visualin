@@ -3,10 +3,12 @@ import { useNavigate, Link } from 'react-router-dom'
 import Header from '../components/Header'
 import PasswordInput from '../components/PasswordInput'
 import { apiPost, saveToken, saveUserName, consumeAuthNotice } from '../api/client'
+import { useUser } from '../contexts/useUser'
 import { validateEmail } from '../utils/validation'
 
 function Login() {
   const navigate = useNavigate()
+  const { clearUser, refreshUser } = useUser()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -32,8 +34,10 @@ function Login() {
 
     try {
       const data = await apiPost('/api/auth/login', { email: email.trim(), password })
+      clearUser()
       saveToken(data.access_token)
       saveUserName(data.user?.name || '')
+      await refreshUser().catch(() => null)
       navigate('/home')
     } catch (err) {
       setErrorMessage(err.message)
