@@ -99,7 +99,7 @@ def get_current_user(
         raise credentials_exception
 
     raw_user_id = payload.get("sub")
-    if raw_user_id is None:
+    if raw_user_id is None or isinstance(raw_user_id, bool):
         raise credentials_exception
 
     try:
@@ -107,8 +107,12 @@ def get_current_user(
     except (ValueError, TypeError):
         raise credentials_exception
 
+    raw_tv = payload.get("tv")
+    if isinstance(raw_tv, bool) or not isinstance(raw_tv, int):
+        raise credentials_exception
+
     user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
+    if user is None or user.token_version != raw_tv:
         raise credentials_exception
 
     return user
