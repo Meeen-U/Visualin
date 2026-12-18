@@ -135,6 +135,24 @@ function hasControlChars(value) {
 }
 
 /**
+ * ユーザー名の入力有無・文字数・制御文字をチェックし、不備があれば日本語のエラーメッセージを返す。
+ * 問題なければ空文字を返す。
+ */
+export function validateUserName(rawName) {
+  const name = String(rawName ?? '').trim()
+  if (!name) {
+    return 'ユーザー名を入力してください'
+  }
+  if (name.length > USERNAME_MAX_LENGTH) {
+    return `ユーザー名は${USERNAME_MAX_LENGTH}文字以内で入力してください`
+  }
+  if (hasControlChars(name)) {
+    return 'ユーザー名に改行や制御文字は使用できません'
+  }
+  return ''
+}
+
+/**
  * パスワードの文字数・バイト数・制御文字をチェックし、不備があれば日本語のエラーメッセージを返す。
  */
 export function validatePassword(rawPassword, { label = 'パスワード' } = {}) {

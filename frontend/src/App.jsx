@@ -6,6 +6,7 @@ import PasswordReset from './pages/PasswordReset'
 import Register from './pages/Register'
 import RegisterComplete from './pages/RegisterComplete'
 import Home from './pages/Home'
+import Settings from './pages/Settings'
 
 function App() {
   return (
@@ -37,6 +38,14 @@ function App() {
         element={
           <ProtectedRoute>
             <Home />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/settings"
+        element={
+          <ProtectedRoute>
+            <Settings />
           </ProtectedRoute>
         }
       />
