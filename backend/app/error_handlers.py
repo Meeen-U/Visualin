@@ -1,3 +1,4 @@
+import re
 from typing import Optional
 from fastapi import Request, status
 from fastapi.encoders import jsonable_encoder
@@ -52,7 +53,21 @@ def _resolve_field_label(field: str, path: str) -> tuple[str, str]:
         if path.startswith(("/api/auth", "/api/users")):
             return ("ユーザー名", "")
         return ("消耗品の名前", "")
+    if field == "page_size" and path.startswith("/api/users"):
+        return ("表示件数", "")
     return _FIELD_LABELS.get(field, (f"「{field}」", ""))
+
+
+def _format_literal_expected(expected: object) -> str:
+    """Pydantic literal_error の expected 文字列を日本語表示向けに整形する"""
+    if not isinstance(expected, str) or not expected.strip():
+        return ""
+    tokens = [
+        tok.strip().strip("'\"")
+        for tok in re.split(r",\s*|\s+or\s+", expected.strip())
+    ]
+    cleaned = [tok for tok in tokens if tok]
+    return " / ".join(cleaned)
 
 
 def _format_email_error(err: dict) -> str:
@@ -182,6 +197,12 @@ def _format_single_error(
 
     if err_type.startswith("date"):
         return f"{label}は正しい日付形式（YYYY-MM-DD）で{action}"
+
+    if err_type == "literal_error":
+        formatted = _format_literal_expected(ctx.get("expected"))
+        if formatted:
+            return f"{label}は許可された値（{formatted}）から選択してください"
+        return f"{label}は許可された値から選択してください"
 
     if err_type.startswith("bool"):
         return f"{label}は真偽値（true / false）で{action}"

@@ -16,6 +16,7 @@ from app.schemas.user import (
     UserMeResponse,
     UserProfileUpdate,
     UserSettingsResponse,
+    UserSettingsUpdate,
 )
 from app.security import (
     create_access_token,
@@ -108,6 +109,26 @@ def update_profile(
 
     setting = _get_or_create_user_settings(current_user, db)
     return _build_user_me_response(current_user, setting)
+
+
+@router.patch("/me/settings", response_model=UserSettingsResponse)
+def update_user_settings(
+    settings_in: UserSettingsUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """ログイン中ユーザーのアプリ設定（住環境・表示件数・テーマ）を部分更新する"""
+    setting = _get_or_create_user_settings(current_user, db)
+    update_data = settings_in.model_dump(exclude_unset=True)
+
+    for key, value in update_data.items():
+        setattr(setting, key, value)
+
+    if update_data:
+        db.commit()
+        db.refresh(setting)
+
+    return UserSettingsResponse.model_validate(setting)
 
 
 @router.put("/me/password", response_model=PasswordChangeResponse)
