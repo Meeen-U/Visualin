@@ -22,11 +22,15 @@ config = context.config
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
-if config.config_file_name is not None:
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name)
 
-# 動的参照するDB接続URL（環境変数 DATABASE_URL またはデフォルト SQLite）
-db_url = os.getenv("DATABASE_URL") or SQLALCHEMY_DATABASE_URL
+# 動的参照するDB接続URL（プログラム呼び出し指定 > 環境変数 DATABASE_URL > デフォルト SQLite）
+db_url = (
+    config.attributes.get("sqlalchemy_url")
+    or os.getenv("DATABASE_URL")
+    or SQLALCHEMY_DATABASE_URL
+)
 config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
